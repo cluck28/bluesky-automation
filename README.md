@@ -1,44 +1,50 @@
 # Bluesky Project
 
-This project uses a Python virtual environment and relies on a few static directories for uploads and scheduling.
+A Flask web app for scheduling and analysing Bluesky posts, plus an hourly
+scheduler that publishes due posts. Both run in Docker.
 
 ## Setup
 
-To set up the environment and create the required directories and files, simply run:
+1. Create your `.env` and add your Bluesky credentials:
 
-```bash
-make setup
-```
+   ```bash
+   cp .env.dev .env
+   ```
 
-The setup steps will do the following:
-- create a virtual environment and install the requirements
-- add the uploads and schedule folders to handle automating posting with the Bluesky client
-- add an .env file -- you will need to put your Bluesky credentials in here
-- add a cron job to handle automatic posting
+   `ROOT_DIR` is set by Docker, so you can leave it out of `.env`.
+
+2. Create the data folders (so they're owned by you, not root):
+
+   ```bash
+   mkdir -p src/static/uploads src/static/schedule
+   ```
 
 ## Running The App
 
-To run the app you just need to activate your virtual environment
 ```bash
-source bluesky/bin/activate
+docker compose up -d --build
 ```
 
-and run 
+This starts two services:
+
+- **web**: the app served by gunicorn at http://localhost:5555 (set `PORT=xxxx` to change the host port)
+- **scheduler**: runs `src/run_scheduler.py` at minute 15 of every hour (this replaces the old cron job)
+
+Uploads and the schedule CSVs are stored on the host in `src/static/uploads` and
+`src/static/schedule`, so they persist when containers are rebuilt.
+
+Useful commands (also available as `make up`, `make down`, `make logs`, `make test`):
 
 ```bash
-python ./src/app.py
+docker compose logs -f scheduler   # scheduler output
+docker compose down                # stop everything
+docker compose run --rm --no-deps --entrypoint python web -m pytest   # tests
 ```
 
-This should result in:
-```
- * Serving Flask app 'app'
- * Debug mode: on
-WARNING: This is a development server. Do not use it in a production deployment. Use a production WSGI server instead.
- * Running on all addresses (0.0.0.0)
- * Running on http://127.0.0.1:5555
- * Running on http://192.168.2.25:5555
-Press CTRL+C to quit
- * Restarting with stat
-```
+## Local development without Docker
 
-which you can access on your local host.
+```bash
+python3 -m venv bluesky && . bluesky/bin/activate
+pip install -r requirements.txt
+ROOT_DIR=$PWD python src/app.py
+```
