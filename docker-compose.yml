@@ -1,0 +1,29 @@
+services:
+  web:
+    build: .
+    image: bluesky-automation
+    env_file: .env
+    environment:
+      ROOT_DIR: /app
+      TZ: ${TZ:-America/Toronto}
+    ports:
+      - "${PORT:-5555}:5555"
+    volumes:
+      - ./src/static/uploads:/app/src/static/uploads
+      - ./src/static/schedule:/app/src/static/schedule
+    restart: unless-stopped
+
+  scheduler:
+    build: .
+    image: bluesky-automation
+    depends_on:
+      - web
+    env_file: .env
+    environment:
+      ROOT_DIR: /app
+      TZ: ${TZ:-America/Toronto}
+    command: ["/app/docker/scheduler.sh"]
+    volumes:
+      - ./src/static/uploads:/app/src/static/uploads
+      - ./src/static/schedule:/app/src/static/schedule
+    restart: unless-stopped

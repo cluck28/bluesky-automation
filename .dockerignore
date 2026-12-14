@@ -1,0 +1,13 @@
+.git
+.github
+.claude
+.superpowers
+.env
+.env.*
+bluesky/
+logs/
+docs/
+**/__pycache__
+.pytest_cache
+src/static/uploads/
+src/static/schedule/
