@@ -494,3 +494,88 @@
         color: #374151;
     }
 }
+
+/* === Engagement: top audience === */
+/* Same look the generic .card rule in engagement.css gave these on desktop. */
+#audienceContainer .m-audience-row {
+    background: linear-gradient(160deg, #ffffff, #f9f9f9);
+    border: 1px solid #ddd;
+    border-radius: 16px;
+    box-shadow: 0 6px 14px rgba(0, 0, 0, 0.08);
+    padding: 20px;
+    transition: all 0.3s ease;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+}
+
+#audienceContainer .m-audience-row:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 12px 20px rgba(0, 0, 0, 0.15);
+}
+
+@media (max-width: 991.98px) {
+    .engagement-container .button-wrapper {
+        margin: 0 0 16px;
+    }
+
+    .engagement-container h2 {
+        font-size: 1.15rem;
+    }
+
+    #audienceContainer {
+        grid-template-columns: 1fr;
+        gap: 8px;
+        padding: 0;
+    }
+
+    #audienceContainer .m-audience-row {
+        background: #fff;
+        border: 0;
+        border-radius: 14px;
+        box-shadow: none;
+        padding: 10px 12px;
+    }
+
+    #audienceContainer .m-audience-row:hover {
+        transform: none;
+        box-shadow: none;
+    }
+
+    #audienceContainer .m-audience-row .header {
+        margin-bottom: 6px;
+        justify-content: space-between;
+    }
+
+    #audienceContainer .m-audience-row .info {
+        display: flex;
+        align-items: center;
+        min-width: 0;
+    }
+
+    #audienceContainer .m-audience-row .info h3 {
+        font-size: 0.95rem;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    #audienceContainer .m-audience-row .avatar {
+        width: 42px;
+        height: 42px;
+        margin-right: 12px;
+        border-width: 1px;
+        box-shadow: none;
+    }
+
+    #audienceContainer .m-audience-row .stats {
+        margin-top: 0;
+        justify-content: flex-start;
+        gap: 6px;
+        font-size: 0.78rem;
+    }
+
+    #audienceContainer .m-audience-row .stats span {
+        padding: 3px 8px;
+    }
+}
