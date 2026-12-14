@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% block page_title %}Stats{% endblock %}
 {% block content %}
 <div class="profile-header">
     <div class="profile-info">
@@ -59,93 +60,32 @@
     </div>
 </div>
 <div class="analytics-container">
-    <h1>Analytics Dashboard</h1>
-        <!-- Aggregation Selector -->
-        <form id="periodForm" method="GET" action="/analytics" style="margin-bottom: 20px;">
-            <label for="periodSelect">Aggregation Period:</label>
-            <select name="period" id="periodSelect" onchange="document.getElementById('periodForm').submit()">
-                <option value="day" {% if request.args.get('period') == 'day' %}selected{% endif %}>Daily</option>
-                <option value="week" {% if request.args.get('period') == 'week' %}selected{% endif %}>Weekly</option>
-                <option value="month" {% if request.args.get('period') == 'month' or not request.args.get('period') %}selected{% endif %}>Monthly</option>
-                <option value="quarter" {% if request.args.get('period') == 'quarter' %}selected{% endif %}>Quarterly</option>
-                <option value="year" {% if request.args.get('period') == 'year' %}selected{% endif %}>Yearly</option>
-            </select>
-        </form>
-       <!-- Chart + Text Pairs -->
-    <div class="chart-row">
-        <div class="chart-text">
-            <h2>Total Posts per Period</h2>
-            <p>This shows the total number of posts you’ve made during each period. Use this to track how consistently you’re sharing content over time.</p>
-        </div>
-        <div class="chart-box">
-            <canvas id="totalPostsChart"></canvas>
-        </div>
-    </div>
+    <h1 class="d-none d-lg-block">Analytics Dashboard</h1>
+    {% set endpoint = "analytics" %}
+    {% include "_period_pills.html" %}
 
+    <!-- Chart + Text Pairs -->
+    {% set charts = [
+        ("totalPostsChart", "Total Posts per Period", "This shows the total number of posts you’ve made during each period. Use this to track how consistently you’re sharing content over time."),
+        ("totalLikesChart", "Total Likes per Period", "This chart displays the total likes your posts received for each period. It’s a simple pulse check on engagement growth."),
+        ("averageLikesChart", "Average Likes per Period", "This shows your average likes per post. A higher average means your content is performing consistently well—even if you post less frequently."),
+        ("totalInteractionsStackedChart", "Total Interactions per Period", "This shows the total interactions your posts have received during each period. Use this to see how engagement with your content changes over time and which types of interactions are driving it."),
+        ("averageInteractionsStackedChart", "Average Interactions per Period", "This shows the average number of interactions your posts receive during each period. Use this to track how engaging your content is over time."),
+        ("averageLikesByTypeStackedChart", "Average Likes by Media Type per Period", "This shows the average number of likes broken out by media type. This lets you see if your images are outperforming your videos."),
+        ("averageLikesByDay", "Average Likes by Day of Week", "Placeholder text."),
+        ("averageLikesByHour", "Average Likes by Hour of Day", "Placeholder text."),
+    ] %}
+    {% for canvas_id, heading, help in charts %}
     <div class="chart-row">
         <div class="chart-text">
-            <h2>Total Likes per Period</h2>
-            <p>This chart displays the total likes your posts received for each period. It’s a simple pulse check on engagement growth.</p>
+            <h2>{{ heading }}</h2>
+            <details class="m-help"><summary>What is this?</summary><p>{{ help }}</p></details>
         </div>
         <div class="chart-box">
-            <canvas id="totalLikesChart"></canvas>
+            <div class="m-chart"><canvas id="{{ canvas_id }}"></canvas></div>
         </div>
     </div>
-
-    <div class="chart-row">
-        <div class="chart-text">
-            <h2>Average Likes per Period</h2>
-            <p>This shows your average likes per post. A higher average means your content is performing consistently well—even if you post less frequently.</p>
-        </div>
-        <div class="chart-box">
-            <canvas id="averageLikesChart"></canvas>
-        </div>
-    </div>
-    <div class="chart-row">
-        <div class="chart-text">
-            <h2>Total Interactions per Period</h2>
-            <p>This shows the total interactions your posts have received during each period. Use this to see how engagement with your content changes over time and which types of interactions are driving it.</p>
-        </div>
-        <div class="chart-box">
-            <canvas id="totalInteractionsStackedChart"></canvas>
-        </div>
-    </div>
-    <div class="chart-row">
-        <div class="chart-text">
-            <h2>Average Interactions per Period</h2>
-            <p>This shows the average number of interactions your posts receive during each period. Use this to track how engaging your content is over time.</p>
-        </div>
-        <div class="chart-box">
-            <canvas id="averageInteractionsStackedChart"></canvas>
-        </div>
-    </div>
-    <div class="chart-row">
-        <div class="chart-text">
-            <h2>Average Likes by Media Type per Period</h2>
-            <p>This shows the average number of likes broken out by media type. This lets you see if your images are outperforming your videos.</p>
-        </div>
-        <div class="chart-box">
-            <canvas id="averageLikesByTypeStackedChart"></canvas>
-        </div>
-    </div>
-    <div class="chart-row">
-        <div class="chart-text">
-            <h2>Average Likes by Day of Week</h2>
-            <p>Placeholder text.</p>
-        </div>
-        <div class="chart-box">
-            <canvas id="averageLikesByDay"></canvas>
-        </div>
-    </div>
-    <div class="chart-row">
-        <div class="chart-text">
-            <h2>Average Likes by Hour of Day</h2>
-            <p>Placeholder text.</p>
-        </div>
-        <div class="chart-box">
-            <canvas id="averageLikesByHour"></canvas>
-        </div>
-    </div>
+    {% endfor %}
 </div>
 
 <script>
@@ -157,275 +97,47 @@
     const chartData6 = {{ average_likes_by_type | tojson }};
     const chartData7 = {{ post_engagement_by_post_day | tojson }};
     const chartData8 = {{ post_engagement_by_post_hour | tojson }};
-    
-    const ctx1 = document.getElementById('totalLikesChart').getContext('2d');
-    const ctx2 = document.getElementById('averageLikesChart').getContext('2d');
-    const ctx3 = document.getElementById('totalPostsChart').getContext('2d');
-    const ctx4 = document.getElementById('totalInteractionsStackedChart').getContext('2d');
-    const ctx5 = document.getElementById('averageInteractionsStackedChart').getContext('2d');
-    const ctx6 = document.getElementById('averageLikesByTypeStackedChart').getContext('2d');
-    const ctx7 = document.getElementById('averageLikesByDay').getContext('2d');
-    const ctx8 = document.getElementById('averageLikesByHour').getContext('2d');
-    new Chart(ctx1, {
-        type: 'bar',
-        data: {
-            labels: chartData1.labels,
+
+    function chartOptions() {
+        return {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+                y: { beginAtZero: true, grid: { color: 'rgba(255,255,255,0.1)' } },
+                x: { grid: { color: 'rgba(255,255,255,0.1)' } }
+            },
+            plugins: { legend: { labels: { color: '#eee' } } }
+        };
+    }
+
+    function singleSeries(series, label) {
+        return {
+            labels: series.labels,
             datasets: [{
-                label: 'Total Likes',
-                data: chartData1.values,
+                label: label,
+                data: series.values,
                 backgroundColor: 'rgba(75, 192, 192, 0.4)',
                 borderColor: 'rgba(75, 192, 192, 1)',
                 borderWidth: 2
             }]
-        },
-        options: {
-            responsive: true,
-            scales: {
-                y: {
-                    beginAtZero: true,
-                    grid: {
-                        color: 'rgba(255,255,255,0.1)'
-                    }
-                },
-                x: {
-                    grid: {
-                        color: 'rgba(255,255,255,0.1)'
-                    }
-                }
-            },
-            plugins: {
-                legend: {
-                    labels: {
-                        color: '#eee'
-                    }
-                }
-            }
-        }
-    });
-    new Chart(ctx2, {
-        type: 'bar',
-        data: {
-            labels: chartData2.labels,
-            datasets: [{
-                label: 'Average Likes',
-                data: chartData2.values,
-                backgroundColor: 'rgba(75, 192, 192, 0.4)',
-                borderColor: 'rgba(75, 192, 192, 1)',
-                borderWidth: 2
-            }]
-        },
-        options: {
-            responsive: true,
-            scales: {
-                y: {
-                    beginAtZero: true,
-                    grid: {
-                        color: 'rgba(255,255,255,0.1)'
-                    }
-                },
-                x: {
-                    grid: {
-                        color: 'rgba(255,255,255,0.1)'
-                    }
-                }
-            },
-            plugins: {
-                legend: {
-                    labels: {
-                        color: '#eee'
-                    }
-                }
-            }
-        }
-    });
-    new Chart(ctx3, {
-        type: 'bar',
-        data: {
-            labels: chartData3.labels,
-            datasets: [{
-                label: 'Total Posts',
-                data: chartData3.values,
-                backgroundColor: 'rgba(75, 192, 192, 0.4)',
-                borderColor: 'rgba(75, 192, 192, 1)',
-                borderWidth: 2
-            }]
-        },
-        options: {
-            responsive: true,
-            scales: {
-                y: {
-                    beginAtZero: true,
-                    grid: {
-                        color: 'rgba(255,255,255,0.1)'
-                    }
-                },
-                x: {
-                    grid: {
-                        color: 'rgba(255,255,255,0.1)'
-                    }
-                }
-            },
-            plugins: {
-                legend: {
-                    labels: {
-                        color: '#eee'
-                    }
-                }
-            }
-        }
-    });
-    new Chart(ctx4, {
-        type: 'bar',
-        data: chartData4,
-        options: {
-            responsive: true,
-            scales: {
-                y: {
-                    beginAtZero: true,
-                    grid: {
-                        color: 'rgba(255,255,255,0.1)'
-                    }
-                },
-                x: {
-                    grid: {
-                        color: 'rgba(255,255,255,0.1)'
-                    }
-                }
-            },
-            plugins: {
-                legend: {
-                    labels: {
-                        color: '#eee'
-                    }
-                }
-            }
-        }
-    });
-    new Chart(ctx5, {
-        type: 'bar',
-        data: chartData5,
-        options: {
-            responsive: true,
-            scales: {
-                y: {
-                    beginAtZero: true,
-                    grid: {
-                        color: 'rgba(255,255,255,0.1)'
-                    }
-                },
-                x: {
-                    grid: {
-                        color: 'rgba(255,255,255,0.1)'
-                    }
-                }
-            },
-            plugins: {
-                legend: {
-                    labels: {
-                        color: '#eee'
-                    }
-                }
-            }
-        }
-    });
-    new Chart(ctx6, {
-        type: 'bar',
-        data: chartData6,
-        options: {
-            responsive: true,
-            scales: {
-                y: {
-                    beginAtZero: true,
-                    grid: {
-                        color: 'rgba(255,255,255,0.1)'
-                    }
-                },
-                x: {
-                    grid: {
-                        color: 'rgba(255,255,255,0.1)'
-                    }
-                }
-            },
-            plugins: {
-                legend: {
-                    labels: {
-                        color: '#eee'
-                    }
-                }
-            }
-        }
-    });
-    new Chart(ctx7, {
-        type: 'bar',
-        data: {
-            labels: chartData7.labels,
-            datasets: [{
-                label: 'Average Likes',
-                data: chartData7.values,
-                backgroundColor: 'rgba(75, 192, 192, 0.4)',
-                borderColor: 'rgba(75, 192, 192, 1)',
-                borderWidth: 2
-            }]
-        },
-        options: {
-            responsive: true,
-            scales: {
-                y: {
-                    beginAtZero: true,
-                    grid: {
-                        color: 'rgba(255,255,255,0.1)'
-                    }
-                },
-                x: {
-                    grid: {
-                        color: 'rgba(255,255,255,0.1)'
-                    }
-                }
-            },
-            plugins: {
-                legend: {
-                    labels: {
-                        color: '#eee'
-                    }
-                }
-            }
-        }
-    });
-    new Chart(ctx8, {
-        type: 'bar',
-        data: {
-            labels: chartData8.labels,
-            datasets: [{
-                label: 'Average Likes',
-                data: chartData8.values,
-                backgroundColor: 'rgba(75, 192, 192, 0.4)',
-                borderColor: 'rgba(75, 192, 192, 1)',
-                borderWidth: 2
-            }]
-        },
-        options: {
-            responsive: true,
-            scales: {
-                y: {
-                    beginAtZero: true,
-                    grid: {
-                        color: 'rgba(255,255,255,0.1)'
-                    }
-                },
-                x: {
-                    grid: {
-                        color: 'rgba(255,255,255,0.1)'
-                    }
-                }
-            },
-            plugins: {
-                legend: {
-                    labels: {
-                        color: '#eee'
-                    }
-                }
-            }
-        }
-    });
+        };
+    }
+
+    function barChart(canvasId, data) {
+        new Chart(document.getElementById(canvasId).getContext('2d'), {
+            type: 'bar',
+            data: data,
+            options: chartOptions()
+        });
+    }
+
+    barChart('totalLikesChart', singleSeries(chartData1, 'Total Likes'));
+    barChart('averageLikesChart', singleSeries(chartData2, 'Average Likes'));
+    barChart('totalPostsChart', singleSeries(chartData3, 'Total Posts'));
+    barChart('totalInteractionsStackedChart', chartData4);
+    barChart('averageInteractionsStackedChart', chartData5);
+    barChart('averageLikesByTypeStackedChart', chartData6);
+    barChart('averageLikesByDay', singleSeries(chartData7, 'Average Likes'));
+    barChart('averageLikesByHour', singleSeries(chartData8, 'Average Likes'));
 </script>
 {% endblock %}
