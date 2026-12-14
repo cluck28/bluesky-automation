@@ -2,30 +2,31 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <title>{{ title if title else "Flask Media App" }}</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.1/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/gallery.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/analytics.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/engagement.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/schedule.css') }}">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/mobile.css') }}">
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.1/dist/js/bootstrap.bundle.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.0/Sortable.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 </head>
 <body>
-    <nav class="navbar navbar-expand-lg navbar-light bg-light mb-4">
+    <!-- Desktop (lg and up): top navbar -->
+    <nav class="navbar navbar-expand-lg navbar-light bg-light mb-4 d-none d-lg-flex">
         <div class="container-fluid">
             <a class="navbar-brand" href="{{ url_for('index') }}">MediaApp</a>
-      
+
             <!-- Toggler button for small screens -->
-            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarSupportedContent" 
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarSupportedContent"
                   aria-controls="navbarSupportedContent" aria-expanded="false" aria-label="Toggle navigation">
                 <span class="navbar-toggler-icon"></span>
             </button>
-      
+
             <!-- Collapsible menu -->
             <div class="collapse navbar-collapse" id="navbarSupportedContent">
                 <ul class="navbar-nav me-auto mb-2 mb-lg-0">
@@ -38,9 +39,37 @@
             </div>
         </div>
     </nav>
-      
+
+    <!-- Phone: sticky page title -->
+    <header class="m-titlebar d-lg-none"><h1 class="m-title">{% block page_title %}MediaApp{% endblock %}</h1></header>
+
     <div class="container">
         {% block content %}{% endblock %}
     </div>
+
+    <!-- Phone: bottom tab bar -->
+    {% set tabs = [
+        ("upload", "fa-solid fa-circle-plus", "Upload"),
+        ("schedule", "fa-regular fa-calendar", "Schedule"),
+        ("gallery", "fa-regular fa-images", "Gallery"),
+        ("analytics", "fa-solid fa-chart-simple", "Stats"),
+        ("engagement", "fa-solid fa-heart", "Engage"),
+    ] %}
+    <nav class="m-tabbar d-lg-none">
+        {% for ep, icon, label in tabs %}
+        {% set active = request.endpoint == ep %}
+        <a class="m-tab{% if active %} active{% endif %}" href="{{ url_for(ep) }}"{% if active %} aria-current="page"{% endif %}>
+            <i class="{{ icon }}"></i><span>{{ label }}</span>
+        </a>
+        {% endfor %}
+    </nav>
+
+    <script>
+    // Chart explanations fold under "What is this?" on phones; keep them open on desktop.
+    if (window.matchMedia("(min-width: 992px)").matches) {
+        document.querySelectorAll("details.m-help").forEach(d => { d.open = true; });
+    }
+    </script>
+    {% block scripts %}{% endblock %}
 </body>
 </html>

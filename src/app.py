@@ -49,10 +49,12 @@ from scheduler.scheduler_utils import (
     update_queue_rules,
     update_saved_schedule,
 )
+from template_filters import register as register_filters
 
 app = Flask(__name__)
 app.config["CACHE_TYPE"] = "simple"  # or 'redis', 'filesystem', etc.
 cache = Cache(app)
+register_filters(app)
 
 # Config
 app.config["UPLOAD_FOLDER"] = UPLOAD_FOLDER

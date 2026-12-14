@@ -1,0 +1,13 @@
+{# Period selector as links. The including template sets `endpoint`. #}
+{% set periods = [("day", "Daily"), ("week", "Weekly"), ("month", "Monthly"), ("quarter", "Quarterly"), ("year", "Yearly")] %}
+{% set requested = request.args.get("period") %}
+{% set current = requested if requested in ["day", "week", "month", "quarter", "year"] else "month" %}
+<nav class="m-pills" aria-label="Aggregation period">
+    {% for value, label in periods %}
+    {% if value == current %}
+    <a class="m-pill active" href="{{ url_for(endpoint, period=value) }}" aria-current="true">{{ label }}</a>
+    {% else %}
+    <a class="m-pill" href="{{ url_for(endpoint, period=value) }}">{{ label }}</a>
+    {% endif %}
+    {% endfor %}
+</nav>

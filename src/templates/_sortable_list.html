@@ -1,17 +1,22 @@
 {% for media in media_items %}
-<div class="d-flex justify-content-center mb-4 sortable-item" data-id="{{ media.path }}">
-    <div class="card shadow-sm d-flex flex-row align-items-center w-100" style="max-width: 700px;">
-        <img src="{{ url_for('static', filename=media.path) }}"
-             alt="media"
-             class="rounded-start"
-             style="width: 40%; height: 200px; object-fit: cover;">
-        <div class="card-body">
-            <h5 class="card-title mb-2 editable-text" contenteditable="true">
-                {{ media.text or "No Text Added" }}
-            </h5>
-            <p class="card-text text-muted mb-1">Scheduled: {{ media.date or "TBD" }}</p>
-            <p class="card-text small">Status: {{ media.status or "Pending" }}</p>
+{% set caption = media.text | caption_text %}
+<div class="m-qcard sortable-item" data-id="{{ media.path }}" data-text="{{ caption }}">
+    <div class="m-qcard-img">
+        <img src="{{ url_for('static', filename=media.path) }}" alt="media">
+        <span class="m-badge-pos">{% if loop.first %}Next up{% else %}#{{ loop.index }}{% endif %}</span>
+    </div>
+    <div class="m-qcard-body">
+        <span class="m-grip" aria-label="Drag to reorder"><i class="fa-solid fa-grip-vertical"></i></span>
+        <div class="m-qcard-text">
+            {% if caption %}
+            <div class="m-caption">{{ caption }}</div>
+            {% else %}
+            <div class="m-caption empty">Add a caption</div>
+            {% endif %}
+            <span class="m-chip">{{ media.date | short_date }}</span>
+            <span class="m-chip gray">{{ media.status if media.status is string else "Pending" }}</span>
         </div>
+        <button type="button" class="m-edit" aria-label="Edit caption"><i class="fa-solid fa-pen"></i></button>
     </div>
 </div>
 {% endfor %}

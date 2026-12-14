@@ -1,22 +1,13 @@
 {% extends "base.html" %}
+{% block page_title %}Engagement{% endblock %}
 {% block content %}
 <div class="engagement-container">
-    <h1>Engagement Dashboard</h1>
-
-    <!-- Aggregation Selector -->
-    <form id="periodForm" method="GET" action="/engagement" style="margin-bottom: 20px;">
-        <label for="periodSelect">Aggregation Period:</label>
-        <select name="period" id="periodSelect" onchange="document.getElementById('periodForm').submit()">
-            <option value="day" {% if request.args.get('period') == 'day' %}selected{% endif %}>Daily</option>
-            <option value="week" {% if request.args.get('period') == 'week' %}selected{% endif %}>Weekly</option>
-            <option value="month" {% if request.args.get('period') == 'month' or not request.args.get('period') %}selected{% endif %}>Monthly</option>
-            <option value="quarter" {% if request.args.get('period') == 'quarter' %}selected{% endif %}>Quarterly</option>
-            <option value="year" {% if request.args.get('period') == 'year' %}selected{% endif %}>Yearly</option>
-        </select>
-    </form>
+    <h1 class="d-none d-lg-block">Engagement Dashboard</h1>
+    {% set endpoint = "engagement" %}
+    {% include "_period_pills.html" %}
 
     <div class="button-wrapper">
-        <button id="loadLikesBtn" class="load-btn">
+        <button id="loadLikesBtn" class="load-btn m-btn-big">
             <span class="btn-text">Load Engagement Data</span>
             <span class="spinner" style="display: none;"></span>
         </button>
@@ -27,28 +18,28 @@
     <div class="chart-row">
         <div class="chart-text">
             <h2>Engagement Rate Over Time</h2>
-            <p>Track how engagement evolves over time. Spot peaks, dips, and steady climbs to understand what drives attention..</p>
+            <details class="m-help"><summary>What is this?</summary><p>Track how engagement evolves over time. Spot peaks, dips, and steady climbs to understand what drives attention..</p></details>
         </div>
         <div class="chart-box">
-            <canvas id="engagementOverTime"></canvas>
+            <div class="m-chart"><canvas id="engagementOverTime"></canvas></div>
         </div>
     </div>
     <div class="chart-row">
         <div class="chart-text">
             <h2>Engagement Rate by Hour of Week</h2>
-            <p>See when your audience is most active. Each hour of the week tells you when engagement hits its stride.</p>
+            <details class="m-help"><summary>What is this?</summary><p>See when your audience is most active. Each hour of the week tells you when engagement hits its stride.</p></details>
         </div>
         <div class="chart-box">
-            <canvas id="engagementByHour"></canvas>
+            <div class="m-chart"><canvas id="engagementByHour"></canvas></div>
         </div>
     </div>
     <div class="chart-row">
         <div class="chart-text">
             <h2>Likes Cohort Curve</h2>
-            <p>Visualize how audience engagement builds — and fades — over time. Each cohort curve shows fast your likes arrive.</p>
+            <details class="m-help"><summary>What is this?</summary><p>Visualize how audience engagement builds — and fades — over time. Each cohort curve shows fast your likes arrive.</p></details>
         </div>
         <div class="chart-box">
-            <canvas id="cohortCurve"></canvas>
+            <div class="m-chart"><canvas id="cohortCurve"></canvas></div>
         </div>
     </div>
 
@@ -66,7 +57,8 @@ document.getElementById("loadLikesBtn").addEventListener("click", function() {
     const btn = this;
     const text = btn.querySelector(".btn-text");
     const spinner = btn.querySelector(".spinner");
-    const period = document.getElementById("periodSelect").value;
+    const requested = new URLSearchParams(location.search).get("period");
+    const period = ["day", "week", "month", "quarter", "year"].includes(requested) ? requested : "month";
 
     btn.disabled = true;
     text.textContent = "Loading...";
@@ -107,7 +99,7 @@ function renderAudience(data) {
             : `<span class="inactive-icon" title="Inactive recently">💤</span>`;
 
         const card = document.createElement('div');
-        card.className = 'card';
+        card.className = 'm-audience-row';
         card.innerHTML = `
             <div class="header">
                 <div class="info">
@@ -167,6 +159,7 @@ function renderCharts(data) {
 function chartOptions() {
     return {
         responsive: true,
+        maintainAspectRatio: false,
         scales: {
             y: {
                 beginAtZero: true,
