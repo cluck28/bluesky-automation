@@ -302,6 +302,27 @@
     padding-bottom: env(safe-area-inset-bottom);
 }
 
+/* Desktop: keep the compact row the schedule had before (image left, 200px tall). */
+@media (min-width: 992px) {
+    .m-qcard {
+        display: flex;
+        flex-direction: row;
+        align-items: stretch;
+    }
+
+    .m-qcard-img {
+        flex: 0 0 40%;
+        aspect-ratio: auto;
+        height: 200px;
+    }
+
+    .m-qcard-body {
+        flex: 1;
+        min-width: 0;
+        align-items: flex-start;
+    }
+}
+
 @media (max-width: 991.98px) {
     /* 16px stops iOS Safari zooming in when an input gets focus. */
     .m-input {
@@ -347,6 +368,7 @@
 .m-chart {
     position: relative; /* Chart.js sizes to this box when maintainAspectRatio is false */
     aspect-ratio: 2; /* Chart.js's default bar/line ratio: desktop looks as before */
+    min-height: 0; /* let the box shrink again when the window narrows */
 }
 
 .m-help summary {
