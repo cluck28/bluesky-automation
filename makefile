@@ -84,3 +84,5 @@ clean-cron:
 	crontab $$tmpfile; \
 	rm -f $$tmpfile; \
 	echo "Cron job removed (if it existed)."
+test:
+	bluesky/bin/pytest
