@@ -214,3 +214,5 @@ src/static/uploads/
 src/static/schedule/
 
 logs/
+# brainstorming scratch
+.superpowers/

@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>MediaApp — mobile mockup</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.1/dist/css/bootstrap.min.css" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+<style>
+  :root { --tabbar-h: 64px; --accent: #0d6efd; }
+  html, body { background: #f2f3f5; }
+  body { padding-bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 16px); -webkit-tap-highlight-color: transparent; }
+
+  /* Desktop viewers: show it inside a phone frame */
+  @media (min-width: 600px) {
+    html { background: #d9dce1; }
+    body { max-width: 390px; margin: 24px auto; min-height: 800px; border-radius: 28px; box-shadow: 0 10px 40px rgba(0,0,0,.25); overflow: hidden; position: relative; }
+    .tabbar, .topbar { max-width: 390px; left: 50% !important; transform: translateX(-50%); }
+  }
+
+  .topbar { position: sticky; top: 0; z-index: 10; background: rgba(255,255,255,.92); backdrop-filter: blur(8px); border-bottom: 1px solid #e5e7eb; padding: 14px 16px 10px; }
+  .topbar h1 { font-size: 1.35rem; font-weight: 700; margin: 0; }
+  .topbar .sub { font-size: .8rem; color: #6b7280; }
+
+  .tabbar { position: fixed; bottom: 0; left: 0; right: 0; z-index: 20; height: calc(var(--tabbar-h) + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom); background: #fff; border-top: 1px solid #e5e7eb; display: flex; }
+  .tabbar button { flex: 1; border: 0; background: none; color: #6b7280; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: .68rem; min-height: 48px; }
+  .tabbar button i { font-size: 1.2rem; }
+  .tabbar button.active { color: var(--accent); font-weight: 600; }
+
+  .screen { display: none; padding: 16px; }
+  .screen.active { display: block; }
+  .section-title { font-size: .78rem; text-transform: uppercase; letter-spacing: .05em; color: #6b7280; font-weight: 600; margin: 18px 4px 8px; }
+
+  .ph { background: linear-gradient(135deg, var(--a), var(--b)); }
+  .p1 { --a:#f6d365; --b:#fda085; } .p2 { --a:#84fab0; --b:#8fd3f4; } .p3 { --a:#a18cd1; --b:#fbc2eb; }
+  .p4 { --a:#fccb90; --b:#d57eeb; } .p5 { --a:#e0c3fc; --b:#8ec5fc; } .p6 { --a:#43e97b; --b:#38f9d7; }
+
+  /* Upload */
+  .dropzone { border: 2px dashed #c7cdd6; border-radius: 16px; background: #fff; padding: 40px 16px; text-align: center; color: #6b7280; }
+  .dropzone i { font-size: 2.4rem; color: var(--accent); margin-bottom: 8px; }
+  .btn-big { width: 100%; padding: 14px; font-size: 1.05rem; border-radius: 12px; font-weight: 600; }
+
+  /* Schedule */
+  .rule-row { display: flex; gap: 8px; }
+  .rule-row input { min-height: 46px; border-radius: 12px; font-size: 16px; }
+  .rule-row button { border-radius: 12px; min-width: 64px; }
+  .qcard { background: #fff; border-radius: 16px; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,.08); margin-bottom: 14px; }
+  .qcard .img { aspect-ratio: 4/3; position: relative; }
+  .qcard .badge-pos { position: absolute; top: 10px; left: 10px; background: rgba(0,0,0,.55); color: #fff; border-radius: 999px; padding: 3px 10px; font-size: .75rem; }
+  .qcard .body { padding: 12px 14px 14px; display: flex; gap: 10px; }
+  .qcard .grip { color: #9ca3af; font-size: 1.2rem; padding: 4px 6px; align-self: center; touch-action: none; min-width: 32px; text-align: center; }
+  .qcard .caption { font-size: 1rem; margin-bottom: 6px; }
+  .qcard .caption.empty { color: #9ca3af; font-style: italic; }
+  .chip { display: inline-block; font-size: .75rem; padding: 2px 9px; border-radius: 999px; background: #eef2ff; color: #3949ab; margin-right: 4px; }
+  .chip.gray { background: #f3f4f6; color: #4b5563; }
+  .edit-btn { margin-left: auto; align-self: flex-start; border: 0; background: #f3f4f6; border-radius: 10px; width: 40px; height: 40px; color: #374151; }
+
+  /* Gallery */
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; }
+  .tile { aspect-ratio: 1; border-radius: 10px; position: relative; overflow: hidden; }
+  .grid3 .tile { border-radius: 4px; }
+  .tile .likes { position: absolute; bottom: 6px; left: 6px; color: #fff; font-size: .75rem; font-weight: 600; text-shadow: 0 1px 3px rgba(0,0,0,.6); }
+  .tile .when { position: absolute; top: 6px; left: 6px; background: rgba(0,0,0,.55); color: #fff; font-size: .68rem; border-radius: 999px; padding: 2px 8px; }
+
+  /* Analytics */
+  .profile { background: #fff; border-radius: 16px; padding: 16px; }
+  .profile h2 { font-size: 1.15rem; margin: 0 0 12px; }
+  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .stat { background: #f7f8fa; border-radius: 12px; padding: 10px 12px; }
+  .stat .n { font-size: 1.3rem; font-weight: 700; }
+  .stat .l { font-size: .75rem; color: #6b7280; }
+  .hscroll { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 4px; margin: 0 -16px; padding-left: 16px; padding-right: 16px; }
+  .hscroll::-webkit-scrollbar { display: none; }
+  .toppost { flex: 0 0 62%; scroll-snap-align: start; }
+  .toppost .tile { aspect-ratio: 1; border-radius: 14px; }
+  .toppost .lbl { font-size: .8rem; color: #374151; margin-top: 4px; font-weight: 600; }
+  .seg { display: flex; gap: 6px; overflow-x: auto; margin: 0 -16px; padding: 0 16px; }
+  .seg button { flex: 0 0 auto; border: 1px solid #d1d5db; background: #fff; border-radius: 999px; padding: 8px 16px; font-size: .85rem; min-height: 40px; }
+  .seg button.on { background: #111827; color: #fff; border-color: #111827; }
+  .chartcard { background: #fff; border-radius: 16px; padding: 14px; margin-bottom: 12px; }
+  .chartcard h3 { font-size: 1rem; margin: 0; }
+  .chartcard details summary { font-size: .78rem; color: #6b7280; cursor: pointer; margin: 2px 0 8px; }
+  .chartcard details p { font-size: .82rem; color: #4b5563; }
+  .chart { height: 180px; }
+
+  /* Engagement */
+  .person { display: flex; align-items: center; gap: 12px; background: #fff; border-radius: 14px; padding: 10px 12px; margin-bottom: 8px; }
+  .avatar { width: 42px; height: 42px; border-radius: 50%; }
+  .person .meta { font-size: .78rem; color: #6b7280; }
+</style>
+</head>
+<body>
+
+<!-- ====== UPLOAD ====== -->
+<section class="screen" id="upload">
+  <div class="topbar mx-n3 mt-n3 mb-3"><h1>Upload</h1></div>
+  <label class="dropzone d-block">
+    <i class="fa-solid fa-image"></i>
+    <div class="fw-semibold text-dark">Tap to choose a photo</div>
+    <div class="small">or take one with your camera</div>
+  </label>
+  <button class="btn btn-success btn-big mt-3">Upload</button>
+  <p class="small text-muted text-center mt-3">Same flow as today: one photo at a time, add the caption on Schedule.</p>
+</section>
+
+<!-- ====== SCHEDULE ====== -->
+<section class="screen" id="schedule">
+  <div class="topbar mx-n3 mt-n3 mb-3"><h1>Schedule</h1><div class="sub">4 posts queued · next Mon 10:00</div></div>
+
+  <div class="section-title">Queue rules</div>
+  <div class="rule-row">
+    <input class="form-control" placeholder="e.g. M/W/F at 10am">
+    <button class="btn btn-primary">Add</button>
+  </div>
+
+  <div class="section-title">Upcoming posts <span class="text-lowercase fw-normal">· hold <i class="fa-solid fa-grip-vertical"></i> to reorder</span></div>
+
+  <div class="qcard">
+    <div class="img ph p1"><span class="badge-pos">Next up</span></div>
+    <div class="body">
+      <span class="grip"><i class="fa-solid fa-grip-vertical"></i></span>
+      <div>
+        <div class="caption">Golden hour at the lake 🌅</div>
+        <span class="chip">Mon 10:00</span><span class="chip gray">Pending</span>
+      </div>
+      <button class="edit-btn"><i class="fa-solid fa-pen"></i></button>
+    </div>
+  </div>
+  <div class="qcard">
+    <div class="img ph p2"><span class="badge-pos">#2</span></div>
+    <div class="body">
+      <span class="grip"><i class="fa-solid fa-grip-vertical"></i></span>
+      <div>
+        <div class="caption empty">No text added</div>
+        <span class="chip">Wed 10:00</span><span class="chip gray">Pending</span>
+      </div>
+      <button class="edit-btn"><i class="fa-solid fa-pen"></i></button>
+    </div>
+  </div>
+  <div class="qcard">
+    <div class="img ph p3"><span class="badge-pos">#3</span></div>
+    <div class="body">
+      <span class="grip"><i class="fa-solid fa-grip-vertical"></i></span>
+      <div>
+        <div class="caption">Weekend market finds</div>
+        <span class="chip">Fri 10:00</span><span class="chip gray">Pending</span>
+      </div>
+      <button class="edit-btn"><i class="fa-solid fa-pen"></i></button>
+    </div>
+  </div>
+</section>
+
+<!-- ====== GALLERY ====== -->
+<section class="screen active" id="gallery">
+  <div class="topbar mx-n3 mt-n3 mb-2"><h1>Gallery</h1></div>
+
+  <div class="section-title">Upcoming posts</div>
+  <div class="grid2">
+    <div class="tile ph p1"><span class="when">Mon</span></div>
+    <div class="tile ph p2"><span class="when">Wed</span></div>
+    <div class="tile ph p3"><span class="when">Fri</span></div>
+    <div class="tile ph p4"><span class="when">Mon</span></div>
+  </div>
+
+  <div class="section-title">Bluesky timeline</div>
+  <div class="grid3">
+    <div class="tile ph p5"><span class="likes"><i class="fa-solid fa-heart"></i> 42</span></div>
+    <div class="tile ph p6"><span class="likes"><i class="fa-solid fa-heart"></i> 17</span></div>
+    <div class="tile ph p1"><span class="likes"><i class="fa-solid fa-heart"></i> 88</span></div>
+    <div class="tile ph p3"><span class="likes"><i class="fa-solid fa-heart"></i> 23</span></div>
+    <div class="tile ph p2"><span class="likes"><i class="fa-solid fa-heart"></i> 9</span></div>
+    <div class="tile ph p4"><span class="likes"><i class="fa-solid fa-heart"></i> 51</span></div>
+    <div class="tile ph p6"><span class="likes"><i class="fa-solid fa-heart"></i> 30</span></div>
+    <div class="tile ph p5"><span class="likes"><i class="fa-solid fa-heart"></i> 12</span></div>
+    <div class="tile ph p1"><span class="likes"><i class="fa-solid fa-heart"></i> 64</span></div>
+  </div>
+</section>
+
+<!-- ====== ANALYTICS ====== -->
+<section class="screen" id="analytics">
+  <div class="topbar mx-n3 mt-n3 mb-3"><h1>Stats</h1></div>
+
+  <div class="profile">
+    <h2>@yourhandle.bsky.social</h2>
+    <div class="stats">
+      <div class="stat"><div class="n">1,284</div><div class="l">Followers</div></div>
+      <div class="stat"><div class="n">312</div><div class="l">Following</div></div>
+      <div class="stat"><div class="n">207</div><div class="l">Posts</div></div>
+      <div class="stat"><div class="n">6.4%</div><div class="l">Engagement</div></div>
+    </div>
+    <p class="small text-muted mt-2 mb-0">💌 38 likes per post on average</p>
+  </div>
+
+  <div class="section-title">Top posts · swipe</div>
+  <div class="hscroll">
+    <div class="toppost"><div class="tile ph p1"><span class="likes"><i class="fa-solid fa-heart"></i> 88</span></div><div class="lbl">Most liked</div></div>
+    <div class="toppost"><div class="tile ph p3"><span class="likes"><i class="fa-solid fa-bookmark"></i> 14</span></div><div class="lbl">Most bookmarked</div></div>
+    <div class="toppost"><div class="tile ph p6"><span class="likes"><i class="fa-solid fa-retweet"></i> 21</span></div><div class="lbl">Most reposted</div></div>
+  </div>
+
+  <div class="section-title">Period</div>
+  <div class="seg mb-3">
+    <button>Day</button><button>Week</button><button class="on">Month</button><button>Quarter</button><button>Year</button>
+  </div>
+
+  <div class="chartcard">
+    <h3>Total posts per period</h3>
+    <details><summary>What is this?</summary><p>Total posts made in each period — track how consistently you're sharing.</p></details>
+    <svg class="chart w-100" viewBox="0 0 300 180" preserveAspectRatio="none">
+      <g fill="#0d6efd" opacity=".85">
+        <rect x="10" y="90" width="28" height="80" rx="4"/><rect x="58" y="60" width="28" height="110" rx="4"/>
+        <rect x="106" y="110" width="28" height="60" rx="4"/><rect x="154" y="40" width="28" height="130" rx="4"/>
+        <rect x="202" y="75" width="28" height="95" rx="4"/><rect x="250" y="30" width="28" height="140" rx="4"/>
+      </g>
+    </svg>
+  </div>
+  <div class="chartcard">
+    <h3>Likes per period</h3>
+    <details><summary>What is this?</summary><p>Total likes received in each period.</p></details>
+    <svg class="chart w-100" viewBox="0 0 300 180" preserveAspectRatio="none">
+      <polyline fill="none" stroke="#0d6efd" stroke-width="3" points="10,140 60,120 110,130 160,80 210,90 260,40 290,50"/>
+    </svg>
+  </div>
+</section>
+
+<!-- ====== ENGAGEMENT ====== -->
+<section class="screen" id="engagement">
+  <div class="topbar mx-n3 mt-n3 mb-3"><h1>Engagement</h1></div>
+  <div class="seg mb-3">
+    <button>Day</button><button>Week</button><button class="on">Month</button><button>Quarter</button><button>Year</button>
+  </div>
+  <button class="btn btn-primary btn-big mb-3"><i class="fa-solid fa-rotate me-2"></i>Load engagement data</button>
+
+  <div class="chartcard">
+    <h3>Engagement rate over time</h3>
+    <details><summary>What is this?</summary><p>Spot peaks, dips and climbs to see what drives attention.</p></details>
+    <svg class="chart w-100" viewBox="0 0 300 180" preserveAspectRatio="none">
+      <polyline fill="none" stroke="#7c3aed" stroke-width="3" points="10,120 60,100 110,110 160,60 210,80 260,50 290,70"/>
+    </svg>
+  </div>
+
+  <div class="section-title">Top engaged audience</div>
+  <div class="person"><div class="avatar ph p2"></div><div><div class="fw-semibold">@alex.bsky.social</div><div class="meta">31 likes · 6 reposts</div></div></div>
+  <div class="person"><div class="avatar ph p4"></div><div><div class="fw-semibold">@sam.bsky.social</div><div class="meta">24 likes · 2 reposts</div></div></div>
+  <div class="person"><div class="avatar ph p5"></div><div><div class="fw-semibold">@jordan.bsky.social</div><div class="meta">19 likes · 4 reposts</div></div></div>
+</section>
+
+<nav class="tabbar">
+  <button data-go="upload"><i class="fa-solid fa-circle-plus"></i>Upload</button>
+  <button data-go="schedule"><i class="fa-regular fa-calendar"></i>Schedule</button>
+  <button data-go="gallery" class="active"><i class="fa-regular fa-images"></i>Gallery</button>
+  <button data-go="analytics"><i class="fa-solid fa-chart-simple"></i>Stats</button>
+  <button data-go="engagement"><i class="fa-solid fa-heart"></i>Engage</button>
+</nav>
+
+<script>
+  document.querySelectorAll('.tabbar button').forEach(b => b.addEventListener('click', () => {
+    document.querySelectorAll('.tabbar button').forEach(x => x.classList.toggle('active', x === b));
+    document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === b.dataset.go));
+    window.scrollTo(0, 0);
+  }));
+  document.querySelectorAll('.seg').forEach(seg => seg.addEventListener('click', e => {
+    if (e.target.tagName !== 'BUTTON') return;
+    seg.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === e.target));
+  }));
+</script>
+</body>
+</html>
