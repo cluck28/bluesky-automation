@@ -21,11 +21,11 @@ setup: venv dirs csvs cron
 	@echo "Setup complete."
 
 teardown: clean clean-cron
-	@echo: "Teardown complete"
+	@echo "Teardown complete"
 
 # Create virtual environment
 venv:
-	@test -d $(VENV_DIR) || python3 -m venv $(VENV_DIR)
+	@test -f $(VENV_DIR)/bin/activate || { rm -rf $(VENV_DIR) && python3 -m venv $(VENV_DIR); }
 	@echo "Virtual environment created at $(VENV_DIR)/"
 	@if [ -f $(REQ_FILE) ]; then \
 		echo "Installing dependencies from $(REQ_FILE)..."; \
