@@ -3,7 +3,16 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-    <title>{{ title if title else "Flask Media App" }}</title>
+    <title>{{ title if title else "Bluesky Scheduler" }}</title>
+    <link rel="manifest" href="{{ url_for('app_icon', filename='manifest.json') }}">
+    <link rel="icon" href="{{ url_for('app_icon', filename='icon.svg') }}" type="image/svg+xml">
+    <link rel="icon" href="{{ url_for('app_icon', filename='icon-192.png') }}" type="image/png" sizes="192x192">
+    <link rel="apple-touch-icon" href="{{ url_for('app_icon', filename='apple-touch-icon.png') }}">
+    <meta name="theme-color" content="#0d6efd">
+    <meta name="apple-mobile-web-app-title" content="Bluesky Scheduler">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.1/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/gallery.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/analytics.css') }}">
@@ -19,7 +28,7 @@
     <!-- Desktop (lg and up): top navbar -->
     <nav class="navbar navbar-expand-lg navbar-light bg-light mb-4 d-none d-lg-flex">
         <div class="container-fluid">
-            <a class="navbar-brand" href="{{ url_for('index') }}">MediaApp</a>
+            <a class="navbar-brand" href="{{ url_for('index') }}">Bluesky Scheduler</a>
 
             <!-- Toggler button for small screens -->
             <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarSupportedContent"
@@ -41,7 +50,7 @@
     </nav>
 
     <!-- Phone: sticky page title -->
-    <header class="m-titlebar d-lg-none"><h1 class="m-title">{% block page_title %}MediaApp{% endblock %}</h1></header>
+    <header class="m-titlebar d-lg-none"><h1 class="m-title">{% block page_title %}Bluesky Scheduler{% endblock %}</h1></header>
 
     <div class="container">
         {% block content %}{% endblock %}
