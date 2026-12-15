@@ -1,6 +1,6 @@
 {
-  "name": "MediaApp",
-  "short_name": "MediaApp",
+  "name": "Bluesky Scheduler",
+  "short_name": "Bluesky Scheduler",
   "description": "Upload, schedule and track Bluesky posts",
   "start_url": "./",
   "scope": "./",
