@@ -2,7 +2,15 @@ import os
 from typing import List
 
 from atproto import Client
-from flask import Flask, jsonify, redirect, render_template, request, url_for
+from flask import (
+    Flask,
+    jsonify,
+    redirect,
+    render_template,
+    request,
+    send_from_directory,
+    url_for,
+)
 from flask_caching import Cache
 from pandas import DataFrame
 from werkzeug.utils import secure_filename
@@ -130,6 +138,22 @@ def get_engagement_dataframe(
     feed_posts: dict, likes_df: DataFrame, reposts_df: DataFrame
 ) -> DataFrame:
     return get_engagement_df(feed_posts, likes_df, reposts_df, USER_HANDLE)
+
+
+# Served from the site root so the manifest's start_url/scope "./" cover the whole app.
+APP_ICON_FILES = (
+    "manifest.json",
+    "icon.svg",
+    "icon-192.png",
+    "icon-512.png",
+    "icon-maskable-512.png",
+    "apple-touch-icon.png",
+)
+
+
+@app.route("/<any({}):filename>".format(", ".join(repr(f) for f in APP_ICON_FILES)))
+def app_icon(filename):
+    return send_from_directory(os.path.join(app.static_folder, "icons"), filename)
 
 
 @app.route("/")
