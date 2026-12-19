@@ -3,6 +3,32 @@
 {% block content %}
 <div class="m-schedule my-lg-4">
 
+    <details class="m-settings"{% if settings_error %} open{% endif %}>
+        <summary>{{ settings.per_week }} a week · {{ settings.first_hour }}:00-{{ settings.last_hour }}:00 <span class="m-settings-change">Change</span></summary>
+        <form method="POST" action="{{ url_for('save_settings') }}">
+            {% if settings_error %}<div class="alert alert-danger" role="alert">{{ settings_error }}</div>{% endif %}
+            <label for="per-week">Posts a week</label>
+            <select id="per-week" name="per_week" class="form-select m-input">
+                {% for n in range(1, 8) %}<option{% if n == settings.per_week %} selected{% endif %}>{{ n }}</option>{% endfor %}
+            </select>
+            <div class="m-settings-hours">
+                {% for name, label, hours, current in [
+                    ("first_hour", "From", range(0, 24, 2), settings.first_hour),
+                    ("last_hour", "Until", range(2, 26, 2), settings.last_hour),
+                ] %}
+                <div>
+                    <label for="{{ name }}">{{ label }}</label>
+                    <select id="{{ name }}" name="{{ name }}" class="form-select m-input">
+                        {% for h in hours %}<option value="{{ h }}"{% if h == current %} selected{% endif %}>{{ h }}:00</option>{% endfor %}
+                    </select>
+                </div>
+                {% endfor %}
+            </div>
+            <p class="small text-muted">Wider hours let it test more times, but it learns more slowly. Saving picks new slots, except in the next 24 hours.</p>
+            <button type="submit" class="btn btn-primary m-btn-big">Save</button>
+        </form>
+    </details>
+
     <!-- Upcoming posts -->
     <section class="queue-list">
         <h2 class="mb-4 d-none d-lg-block">Upcoming Posts</h2>

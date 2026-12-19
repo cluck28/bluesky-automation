@@ -14,6 +14,7 @@
             {% endif %}
             {% if post.error %}<div class="text-danger small mb-2">{{ post.error }}</div>{% endif %}
             {% if chip %}<span class="m-chip">{{ chip }}</span>{% endif %}
+            {% if post.reason %}<div class="small text-muted mt-1">{{ post.reason }}</div>{% endif %}
         </div>
         {% if post.state != "publishing" %}
         <div class="m-actions">

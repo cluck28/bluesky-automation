@@ -21,7 +21,7 @@ def test_reorder_ignores_unknown_and_keeps_unlisted(store):
 
 def test_post_being_sent_cannot_be_changed(store):
     a = store.add_post("a.jpg", "a")
-    store.add_slots("2026-12-21", [100])
+    store.add_week("2026-12-21", [(100, None)])
     assert store.claim(100, "key", 100, 300)["rkey"] is None
     assert not store.set_caption(a, "new")
     assert not store.remove(a)
@@ -32,7 +32,7 @@ def test_post_being_sent_cannot_be_changed(store):
 def test_slot_can_only_be_claimed_once(store):
     store.add_post("a.jpg", "a")
     store.add_post("b.jpg", "b")
-    store.add_slots("2026-12-21", [100])
+    store.add_week("2026-12-21", [(100, None)])
     assert store.claim(100, "key", 100, 300)
     assert store.claim(100, "key2", 100, 300) is None
 
@@ -40,7 +40,7 @@ def test_slot_can_only_be_claimed_once(store):
 def test_retry_goes_first_and_keeps_bluesky_id(store):
     a = store.add_post("a.jpg", "a")
     b = store.add_post("b.jpg", "b")
-    store.add_slots("2026-12-21", [100])
+    store.add_week("2026-12-21", [(100, None)])
     store.claim(100, "key", 100, 300)
     store.mark_failed(a, "reason")
     assert store.retry(a)

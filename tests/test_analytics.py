@@ -1,3 +1,11 @@
+import pandas as pd
+
+from analytics.aggregations import (
+    agg_engagement_by_hour,
+    agg_post_engagement_by_post_day,
+    agg_post_engagement_by_post_hour,
+)
+
 _SERIES = {"labels": [], "values": []}
 _STACKED = {"labels": [], "datasets": []}
 
@@ -49,3 +57,13 @@ def test_charts_have_help_and_fixed_height(render):
     html = render("analytics.html", path="/analytics", **CTX)
     assert html.count('<details class="m-help">') == 8
     assert "maintainAspectRatio: false" in html
+
+
+def test_day_and_hour_charts_use_local_time():
+    # 02:30 on Tuesday in UTC is 21:30 on Monday in Toronto.
+    when = pd.Timestamp("2026-12-15T02:30:00Z")
+    feed = pd.DataFrame({"indexed_at": [when], "like_count": [5]})
+    assert agg_post_engagement_by_post_day(feed)["labels"] == [0]
+    assert agg_post_engagement_by_post_hour(feed)["labels"] == [21]
+    events = pd.DataFrame({"indexed_at": [when], "type": ["post"]})
+    assert agg_engagement_by_hour(events)["labels"] == [21]
