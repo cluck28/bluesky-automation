@@ -1,23 +1,133 @@
 {% extends "base.html" %}
 {% block page_title %}Upload{% endblock %}
 {% block content %}
-<h2 class="d-none d-lg-block">Upload Media</h2>
-<form method="POST" enctype="multipart/form-data" class="m-upload-form">
-    {% if error %}<div class="alert alert-danger" role="alert">{{ error }}</div>{% endif %}
+<h2 class="d-none d-lg-block">Upload Photos</h2>
+<form class="m-upload-form" id="upload-form">
     <label class="m-dropzone d-block mb-3">
-        <input class="visually-hidden" type="file" name="file" id="upload-file" accept="image/jpeg,image/png">
+        <input class="visually-hidden" type="file" id="upload-file" accept="image/jpeg,image/png" multiple>
         <i class="fa-solid fa-image"></i>
-        <div class="fw-semibold text-dark">Tap to choose a photo</div>
-        <div class="small">or take one with your camera</div>
-        <div class="small text-dark mt-2" id="upload-filename"></div>
+        <div class="fw-semibold text-dark">Tap to choose photos</div>
+        <div class="small">You can pick several. They're posted in this order.</div>
     </label>
+    <div id="photo-list"></div>
+    <div class="text-danger mb-2" id="upload-status" role="status" hidden></div>
     <button type="submit" class="btn btn-success m-btn-big" id="upload-submit" disabled>Upload</button>
 </form>
+
+<template id="photo-template">
+    <div class="m-photo">
+        <img class="m-photo-thumb" alt="">
+        <div class="m-photo-text">
+            <textarea class="form-control m-input" rows="2" placeholder="Caption (or add it later)" aria-label="Caption"></textarea>
+            <div class="m-photo-foot">
+                <span class="small text-muted" data-count></span>
+                <button type="button" class="m-photo-remove" aria-label="Remove photo"><i class="fa-solid fa-trash"></i></button>
+            </div>
+            <div class="text-danger small" data-error hidden></div>
+        </div>
+    </div>
+</template>
+{% endblock %}
+
+{% block scripts %}
 <script>
-document.getElementById("upload-file").addEventListener("change", e => {
-    const file = e.target.files[0];
-    document.getElementById("upload-filename").textContent = file ? file.name : "";
-    document.getElementById("upload-submit").disabled = !file;
+const MAX_CAPTION = {{ max_caption }};
+const form = document.getElementById("upload-form");
+const picker = document.getElementById("upload-file");
+const photoList = document.getElementById("photo-list");
+const statusLine = document.getElementById("upload-status");
+const submitBtn = document.getElementById("upload-submit");
+let photos = [];  // { file, id, el, input, error }
+let uploading = false;
+
+// Not crypto.randomUUID(): browsers only offer it over HTTPS.
+function newId() {
+    return Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, "0")).join("");
+}
+
+// Counts the way the server does.
+const captionLength = photo => [...photo.input.value.trim()].length;
+
+function refresh() {
+    let tooLong = false;
+    for (const photo of photos) {
+        const length = captionLength(photo);
+        const count = photo.el.querySelector("[data-count]");
+        count.textContent = length ? `${length}/${MAX_CAPTION}` : "";
+        count.classList.toggle("text-danger", length > MAX_CAPTION);
+        count.classList.toggle("text-muted", length <= MAX_CAPTION);
+        tooLong = tooLong || length > MAX_CAPTION;
+        photo.input.disabled = uploading;
+        photo.el.querySelector("button").disabled = uploading;
+        const error = photo.el.querySelector("[data-error]");
+        error.textContent = photo.error;
+        error.hidden = !photo.error;
+    }
+    picker.disabled = uploading;
+    submitBtn.disabled = uploading || tooLong || !photos.length;
+    if (!uploading) {
+        submitBtn.textContent = !photos.length ? "Upload"
+            : photos.length === 1 ? "Upload 1 photo" : `Upload ${photos.length} photos`;
+    }
+}
+
+function drop(photo) {
+    URL.revokeObjectURL(photo.el.querySelector("img").src);
+    photo.el.remove();
+    photos = photos.filter(p => p !== photo);
+}
+
+picker.addEventListener("change", () => {
+    for (const file of picker.files) {
+        const el = document.getElementById("photo-template").content.firstElementChild.cloneNode(true);
+        const photo = { file: file, id: newId(), el: el, input: el.querySelector("textarea"), error: "" };
+        el.querySelector("img").src = URL.createObjectURL(file);
+        photo.input.addEventListener("input", refresh);
+        el.querySelector("button").addEventListener("click", () => { drop(photo); refresh(); });
+        photos.push(photo);
+        photoList.append(el);
+    }
+    picker.value = "";  // So the same photo can be picked again after removing it.
+    refresh();
+});
+
+async function send(photo) {
+    const body = new FormData();
+    body.append("file", photo.file);
+    body.append("caption", photo.input.value);
+    body.append("id", photo.id);
+    let response;
+    try {
+        response = await fetch("{{ url_for('upload_photo') }}", { method: "POST", body: body });
+    } catch (err) {
+        return "Couldn't upload. Check your connection and try again.";
+    }
+    if (response.ok) return "";
+    return response.status === 400 ? await response.text() : "Something went wrong. Try again.";
+}
+
+form.addEventListener("submit", async e => {
+    e.preventDefault();
+    if (uploading) return;
+    uploading = true;
+    statusLine.hidden = true;
+    const batch = photos;
+    for (const [i, photo] of batch.entries()) {
+        submitBtn.textContent = `Uploading ${i + 1} of ${batch.length}…`;
+        photo.error = "";
+        refresh();
+        photo.error = await send(photo);
+        if (!photo.error) drop(photo);
+    }
+    uploading = false;
+    if (!photos.length) {
+        location.href = "{{ url_for('schedule') }}";
+        return;
+    }
+    const done = batch.length - photos.length;
+    statusLine.textContent = `${done} of ${batch.length} uploaded. The rest are still here to try again.`;
+    statusLine.hidden = false;
+    refresh();
 });
 </script>
 {% endblock %}

@@ -47,6 +47,7 @@ docker compose run --rm --no-deps --entrypoint python web -m pytest   # tests
   hours (default 6:00-14:00) are set on the Schedule page.
 - Each day it reads the likes on past posts. Days and times that did well are picked more
   often, and others still get tried. Each slot shows why it was picked.
+- Upload several photos at once, with or without captions.
 - Posts with a caption fill the slots in queue order. Posts without one are held.
 - Editing or reordering posts never moves a slot. Changing the settings re-picks those more
   than 24 hours away.

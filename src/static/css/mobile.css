@@ -115,6 +115,45 @@
     margin-bottom: 8px;
 }
 
+.m-photo {
+    display: flex;
+    gap: 12px;
+    background: #fff;
+    border-radius: 16px;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+    padding: 12px;
+    margin-bottom: 12px;
+}
+
+.m-photo-thumb {
+    width: 84px;
+    height: 84px;
+    object-fit: cover;
+    border-radius: 10px;
+    background: #e5e7eb;
+    flex: 0 0 84px;
+}
+
+.m-photo-text {
+    flex: 1;
+    min-width: 0;
+}
+
+.m-photo-foot {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    min-height: 44px;
+}
+
+.m-photo-remove {
+    min-width: 44px;
+    min-height: 44px;
+    border: 0;
+    background: none;
+    color: #374151;
+}
+
 /* === Gallery === */
 .m-when {
     position: absolute;

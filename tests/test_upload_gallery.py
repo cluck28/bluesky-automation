@@ -14,23 +14,35 @@ def photo(format="JPEG"):
     return buffer
 
 
-def test_upload_dropzone(render):
-    html = render("upload.html", path="/upload")
+def send(client, data, name, caption="", upload_id="a" * 32):
+    form = {"file": (data, name), "caption": caption, "id": upload_id}
+    return client.post("/upload", data=form)
+
+
+def test_upload_page_takes_several_photos(client):
+    html = client.get("/upload").get_data(as_text=True)
     assert 'class="m-dropzone' in html
-    assert 'type="file" name="file"' in html
-    assert 'id="upload-submit"' in html and "disabled" in html
+    assert 'accept="image/jpeg,image/png" multiple' in html
+    assert "const MAX_CAPTION = 300;" in html
 
 
-def test_same_filename_twice_keeps_both_photos(client, store):
-    for _ in range(2):
-        r = client.post("/upload", data={"file": (photo(), "IMG_1.JPEG")})
-        assert r.status_code == 302 and r.location == "/schedule"
-    paths = {post["path"] for post in store.posts("draft")}
-    assert len(paths) == 2
-    for path in paths:
-        folder = app_module.app.config["UPLOAD_FOLDER"]
-        saved = os.path.join(folder, os.path.basename(path))
+def test_captioned_photos_are_queued_in_order_and_others_held(client, store):
+    for i, caption in enumerate(["one", " ", "three"]):
+        # Phones often give every photo the same name.
+        r = send(client, photo(), "image.JPG", caption, f"{i:032x}")
+        assert r.status_code == 201
+    assert [p["caption"] for p in store.posts("queued")] == ["one", "three"]
+    assert len(store.posts("draft")) == 1
+    folder = app_module.app.config["UPLOAD_FOLDER"]
+    for post in store.posts("queued", "draft"):
+        saved = os.path.join(folder, os.path.basename(post["path"]))
         assert Image.open(saved).size == (8, 8)
+
+
+def test_sending_a_photo_again_adds_nothing(client, store):
+    for _ in range(2):
+        assert send(client, photo(), "a.jpg", "one").status_code == 201
+    assert len(store.posts("queued")) == 1
 
 
 @pytest.mark.parametrize(
@@ -38,15 +50,29 @@ def test_same_filename_twice_keeps_both_photos(client, store):
     [
         (photo("GIF"), "a.gif", "Videos and GIFs"),
         (io.BytesIO(b"video"), "a.mp4", "Videos and GIFs"),
-        (io.BytesIO(b"not a photo"), "a.jpg", "can&#39;t be read"),
-        (photo("GIF"), "renamed.jpg", "can&#39;t be read"),
+        (io.BytesIO(b"not a photo"), "a.jpg", "can't be read"),
+        (photo("GIF"), "renamed.jpg", "can't be read"),
         (io.BytesIO(b""), "", "Choose a photo"),
     ],
 )
 def test_unpostable_files_are_refused(client, store, data, name, message):
-    r = client.post("/upload", data={"file": (data, name)})
+    r = send(client, data, name)
     assert r.status_code == 400 and message in r.get_data(as_text=True)
     assert store.posts("draft") == []
+
+
+@pytest.mark.parametrize(
+    "caption, upload_id, message",
+    [
+        ("x" * 301, "a" * 32, "up to 300"),
+        ("ok", "", "Reload the page"),
+        ("ok", "../../evil", "Reload the page"),
+    ],
+)
+def test_bad_caption_or_id_is_refused(client, store, caption, upload_id, message):
+    r = send(client, photo(), "a.jpg", caption, upload_id)
+    assert r.status_code == 400 and message in r.get_data(as_text=True)
+    assert store.posts("draft", "queued") == []
 
 
 def test_gallery_labels(client, store, monkeypatch):

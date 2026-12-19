@@ -81,6 +81,17 @@ class Store:
                 (path, caption, "queued" if caption else "draft", _last(db) + 1),
             ).lastrowid
 
+    def add_upload(self, path: str, caption: str = "") -> None:
+        """Add a post for a newly uploaded file, unless it already has one."""
+        caption = caption.strip()
+        with self.transaction() as db:
+            db.execute(
+                "INSERT INTO posts (path, caption, state, position)"
+                " SELECT ?, ?, ?, ?"
+                " WHERE NOT EXISTS (SELECT 1 FROM posts WHERE path = ?)",
+                (path, caption, "queued" if caption else "draft", _last(db) + 1, path),
+            )
+
     def posts(self, *states: str) -> List[Dict]:
         marks = ",".join("?" * len(states))
         with self.transaction() as db:
