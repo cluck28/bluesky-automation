@@ -3,8 +3,9 @@
 {% block content %}
 <h2 class="d-none d-lg-block">Upload Media</h2>
 <form method="POST" enctype="multipart/form-data" class="m-upload-form">
+    {% if error %}<div class="alert alert-danger" role="alert">{{ error }}</div>{% endif %}
     <label class="m-dropzone d-block mb-3">
-        <input class="visually-hidden" type="file" name="file" id="upload-file" accept="image/*,video/mp4">
+        <input class="visually-hidden" type="file" name="file" id="upload-file" accept="image/jpeg,image/png">
         <i class="fa-solid fa-image"></i>
         <div class="fw-semibold text-dark">Tap to choose a photo</div>
         <div class="small">or take one with your camera</div>

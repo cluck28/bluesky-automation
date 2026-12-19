@@ -1,7 +1,7 @@
 # Hands-off scheduling: design and build plan
 
 Date: 2026-12-19
-Status: waiting for approval
+Status: approved 2026-12-19, without phone alerts
 Size: a project, built as three PRs
 
 ## Intent
@@ -13,13 +13,14 @@ and the app posts it at the times of the week most likely to get likes, with not
 
 1. **Reliable queue.** Every ready post goes out once, at the time shown, or you are told why not.
 2. **Timing that learns.** You set posts per week and allowed hours. The app picks the slots.
-3. **Less effort.** Upload a batch with captions in one go, and only hear from the app when it needs you.
+3. **Less effort.** Upload a batch with captions in one go, and see anything that needs you on the Schedule page.
 
 ## Non-goals
 
 - Posting video. The publisher can't send MP4s today, so uploads will refuse them, with a clear
   message, until that is built. GIFs are refused too: they would be posted as a still image.
 - Choosing which post goes out when. The app picks times; the order is yours.
+- Phone alerts. Problems show on the Schedule page instead.
 - Alt text, multi-image posts, AI captions, other networks.
 
 ## Anti-goals
@@ -88,7 +89,8 @@ Needs a caption (1)
 - **Temporary problems** (network, rate limit, Bluesky outage): retry after 5, 15 and 45 minutes,
   then mark the post failed.
 - **Permanent problems** (missing or unreadable image): mark it failed straight away.
-- **Login failure:** the post stays queued, because the post isn't at fault. You get an alert.
+- **Login failure:** the post stays queued, because the post isn't at fault. The Schedule page
+  shows the problem.
 - **Downtime:** a slot more than 3 hours late is skipped, and its post takes the next slot.
 - Captions over Bluesky's 300-character limit are rejected when saved, not when posted.
 
@@ -130,26 +132,14 @@ it test more times but takes longer to learn.
 Pick several photos, caption each beside its thumbnail, then upload. Files go up one at a time with
 progress, so one failure doesn't lose the rest. Captions can be left for later.
 
-### Alerts
-
-Sent through [ntfy](https://ntfy.sh), a free phone notification app, when:
-
-- a post fails for good, or Bluesky login stops working
-- the queue can't fill the next 7 days of slots (once, until it's refilled)
-
-Alerts never include captions or images. The topic address lives in `.env`; without it, alerts are
-off and the same problems still show on the Schedule page. If the whole server is down, no alert
-can be sent.
-
 ## Technical design
 
 | Part | Responsibility |
 |---|---|
-| `src/scheduler/store.py` | SQLite access: posts, slots, settings, saved likes, alerts already sent |
+| `src/scheduler/store.py` | SQLite access: posts, slots, settings, saved likes, current problem |
 | `src/scheduler/planner.py` | Picks slots and matches them to posts |
 | `src/scheduler/timing.py` | Scores slots from past likes; no database or network access |
 | `src/scheduler/publisher.py` | Prepares the image, sends it, classifies errors |
-| `src/scheduler/alerts.py` | Sends ntfy messages |
 | `src/run_scheduler.py` | The once-a-minute loop; replaces `docker/scheduler.sh` |
 
 - The database is `data/queue.db`, on a new mount shared by both containers. It must not go under
@@ -184,19 +174,14 @@ missing caption blocks nothing; editing and reordering never move a slot; downti
 **Done when** tests show: a planted effect is favoured; pure noise isn't; spacing and allowed hours
 always hold, including across weeks and clock changes; planning works with Bluesky unreachable.
 
-### PR 3: Batch upload and alerts
+### PR 3: Batch upload
 
-- Add multi-photo upload with captions, and the ntfy alerts.
+- Add multi-photo upload with captions.
 
-**Done when** a mixed batch uploads correctly at phone width, each alert fires once per problem, and
-a test alert reaches the phone.
+**Done when** a mixed batch uploads correctly at phone width.
 
-## Choices to check
-
-These are my calls; change any of them.
+## Agreed choices
 
 1. **3 posts a week.** You can change it in the app after PR 2.
 2. **6:00-14:00.** Later hours are never tried unless you widen this.
 3. **Posts without captions are held**, not posted bare.
-4. **ntfy.sh for alerts**, the hosted service, with a long random topic name. Anyone who learns the
-   name can read the alerts. Self-hosting avoids that but adds a service to run.

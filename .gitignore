@@ -213,6 +213,10 @@ src/static/uploads/
 
 src/static/schedule/
 
+# queue database
+data/*
+!data/.gitkeep
+
 logs/
 # brainstorming scratch
 .superpowers/

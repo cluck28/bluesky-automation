@@ -1,5 +1,7 @@
 import os
-from typing import List
+import time
+import uuid
+from typing import List, Optional
 
 from atproto import Client
 from flask import (
@@ -13,7 +15,7 @@ from flask import (
 )
 from flask_caching import Cache
 from pandas import DataFrame
-from werkzeug.utils import secure_filename
+from PIL import Image
 
 from analytics.aggregations import (
     agg_engagement_by_hour,
@@ -45,24 +47,23 @@ from bluesky_client.get_profile import get_followers, get_follows, get_profile
 from bluesky_client.schemas.profile import Profile
 from config import (
     ALLOWED_EXTENSIONS,
-    RULES_FOLDER,
-    SCHEDULE_FOLDER,
+    QUEUE_DB_PATH,
+    TIMEZONE,
     UPLOAD_FOLDER,
     UPLOAD_PATH,
     USER_HANDLE,
     USER_PASSWORD,
 )
-from scheduler.scheduler_utils import (
-    get_saved_schedule,
-    update_queue_rules,
-    update_saved_schedule,
-)
-from template_filters import register as register_filters
+from scheduler.planner import queue_view
+from scheduler.store import Store
+
+# Bluesky's limit. It counts visible characters, so this is never too generous.
+MAX_CAPTION = 300
 
 app = Flask(__name__)
 app.config["CACHE_TYPE"] = "simple"  # or 'redis', 'filesystem', etc.
 cache = Cache(app)
-register_filters(app)
+store = Store(QUEUE_DB_PATH)
 
 # Config
 app.config["UPLOAD_FOLDER"] = UPLOAD_FOLDER
@@ -71,8 +72,27 @@ if not os.path.exists(UPLOAD_FOLDER):
     os.makedirs(UPLOAD_FOLDER)
 
 
-def allowed_file(filename):
-    return "." in filename and filename.rsplit(".", 1)[1].lower() in ALLOWED_EXTENSIONS
+def upload_problem(file) -> Optional[str]:
+    """Why this upload can't be posted, or None if it can."""
+    if not file or not file.filename:
+        return "Choose a photo first."
+    if file.filename.rsplit(".", 1)[-1].lower() not in ALLOWED_EXTENSIONS:
+        return "Only JPEG and PNG photos can be posted. Videos and GIFs can't yet."
+    try:
+        with Image.open(file.stream, formats=["JPEG", "PNG"]) as image:
+            image.verify()
+    except Exception:
+        return "That file can't be read as a JPEG or PNG photo."
+    file.stream.seek(0)
+    return None
+
+
+def current_queue() -> dict:
+    return queue_view(store, int(time.time()), TIMEZONE)
+
+
+def render_queue():
+    return render_template("_sortable_list.html", **current_queue())
 
 
 def login_client() -> tuple[Client, str]:
@@ -163,38 +183,28 @@ def index():
 
 @app.route("/upload", methods=["GET", "POST"])
 def upload():
-    if request.method == "POST":
-        if "file" not in request.files:
-            return "No file part"
-        file = request.files["file"]
-        if file.filename == "":
-            return "No selected file"
-        if file and allowed_file(file.filename):
-            filename = secure_filename(file.filename)
-            file.save(os.path.join(app.config["UPLOAD_FOLDER"], filename))
-            schedule = get_saved_schedule(SCHEDULE_FOLDER)
-            schedule.append(
-                {
-                    "path": os.path.join(UPLOAD_PATH, filename),
-                    "text": None,
-                    "date": None,
-                    "status": None,
-                }
-            )
-            update_saved_schedule(SCHEDULE_FOLDER, RULES_FOLDER, schedule)
-            return redirect(url_for("gallery"))
-    return render_template("upload.html")
+    if request.method == "GET":
+        return render_template("upload.html")
+    file = request.files.get("file")
+    problem = upload_problem(file)
+    if problem:
+        return render_template("upload.html", error=problem), 400
+    # A unique name, so two photos called IMG_0001.jpeg don't overwrite each other.
+    filename = f"{uuid.uuid4().hex}.{file.filename.rsplit('.', 1)[-1].lower()}"
+    file.save(os.path.join(app.config["UPLOAD_FOLDER"], filename))
+    store.add_post(os.path.join(UPLOAD_PATH, filename))
+    return redirect(url_for("schedule"))
 
 
 @app.route("/gallery")
 def gallery():
-    media_paths = get_saved_schedule(SCHEDULE_FOLDER)
+    queue = current_queue()
     feed_posts = get_user_feed()
     external_paths = [thumb.embed.thumbnail for thumb in feed_posts]
     likes = [post.like_count for post in feed_posts]
     return render_template(
         "gallery.html",
-        media_paths=media_paths,
+        upcoming=queue["publishing"] + queue["queued"] + queue["drafts"],
         external_paths=external_paths,
         likes=likes,
     )
@@ -293,75 +303,40 @@ def engagement_likes_data():
     )
 
 
-@app.route("/schedule", methods=["GET", "POST"])
+@app.route("/schedule")
 def schedule():
-    media_items = get_saved_schedule(SCHEDULE_FOLDER)
-    return render_template("schedule.html", media_items=media_items)
+    return render_template("schedule.html", **current_queue())
 
 
-@app.route("/add_rule", methods=["GET", "POST"])
-def add_rule():
-    data = request.get_json()
-    new_rule = data.get("rule", [])
-    update_queue_rules(RULES_FOLDER, new_rule)
-    update_saved_schedule(SCHEDULE_FOLDER, RULES_FOLDER)
-    return jsonify({"success": True})
-
-
-@app.route("/update_order", methods=["GET", "POST"])
+@app.route("/update_order", methods=["POST"])
 def update_order():
-    data = request.get_json()
-    old_schedule = get_saved_schedule(SCHEDULE_FOLDER)
-    min_date = min([item["date"] for item in old_schedule])
-    new_schedule = []
-    i = 0
-    for item in data.get("order", []):
-        for old_entries in old_schedule:
-            if old_entries["path"] == item:
-                old_text = old_entries["text"]
-        if i == 0:
-            new_schedule.append(
-                {"path": item, "text": old_text, "date": min_date, "status": None}
-            )
-        else:
-            new_schedule.append(
-                {"path": item, "text": old_text, "date": None, "status": None}
-            )
-        i += 1
-    update_saved_schedule(SCHEDULE_FOLDER, RULES_FOLDER, new_schedule)
-    media_items = get_saved_schedule(SCHEDULE_FOLDER)
-    return render_template("_sortable_list.html", media_items=media_items)
+    store.reorder([int(post_id) for post_id in request.get_json()["order"]])
+    return render_queue()
 
 
 @app.route("/update_text", methods=["POST"])
 def update_text():
     data = request.get_json()
-    media_id = data.get("id")
-    new_text = data.get("text", "").strip()
-    old_schedule = get_saved_schedule(SCHEDULE_FOLDER)
-    new_schedule = []
-    for item in old_schedule:
-        if media_id == item["path"]:
-            new_schedule.append(
-                {
-                    "path": item["path"],
-                    "text": new_text,
-                    "date": item["date"],
-                    "status": item["status"],
-                }
-            )
-        else:
-            new_schedule.append(
-                {
-                    "path": item["path"],
-                    "text": item["text"],
-                    "date": item["date"],
-                    "status": item["status"],
-                }
-            )
-    update_saved_schedule(SCHEDULE_FOLDER, RULES_FOLDER, new_schedule)
-    render_schedule = get_saved_schedule(SCHEDULE_FOLDER)
-    return render_template("_sortable_list.html", media_items=render_schedule)
+    caption = data.get("text", "").strip()
+    if len(caption) > MAX_CAPTION:
+        return f"Captions can be up to {MAX_CAPTION} characters.", 400
+    return changed(store.set_caption(int(data["id"]), caption))
+
+
+@app.route("/remove", methods=["POST"])
+def remove():
+    return changed(store.remove(int(request.get_json()["id"])))
+
+
+@app.route("/retry", methods=["POST"])
+def retry():
+    return changed(store.retry(int(request.get_json()["id"])))
+
+
+def changed(done: bool):
+    if not done:
+        return "This post is being sent or has changed. Reload the page.", 409
+    return render_queue()
 
 
 if __name__ == "__main__":

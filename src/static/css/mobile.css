@@ -190,16 +190,6 @@
     margin: 0 auto;
 }
 
-.m-rule-row {
-    display: flex;
-    gap: 8px;
-}
-
-.m-rule-row .btn {
-    border-radius: 12px;
-    min-width: 64px;
-}
-
 .m-input {
     min-height: 46px;
     border-radius: 12px;
@@ -294,6 +284,26 @@
     height: 40px;
     flex: 0 0 40px;
     color: #374151;
+}
+
+.m-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.m-group {
+    font-size: 1rem;
+    font-weight: 600;
+    margin: 20px 4px 10px;
+}
+
+.m-slot-empty {
+    border: 2px dashed #d1d5db;
+    border-radius: 16px;
+    color: #6b7280;
+    padding: 14px;
+    margin-bottom: 14px;
 }
 
 .m-sheet.offcanvas-bottom {

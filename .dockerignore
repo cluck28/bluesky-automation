@@ -11,3 +11,4 @@ docs/
 .pytest_cache
 src/static/uploads/
 src/static/schedule/
+data/

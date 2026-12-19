@@ -10,7 +10,7 @@ services:
       - "${PORT:-5555}:5555"
     volumes:
       - ./src/static/uploads:/app/src/static/uploads
-      - ./src/static/schedule:/app/src/static/schedule
+      - ./data:/app/data
     restart: unless-stopped
 
   scheduler:
@@ -22,8 +22,8 @@ services:
     environment:
       ROOT_DIR: /app
       TZ: ${TZ:-America/Toronto}
-    command: ["/app/docker/scheduler.sh"]
+    command: ["python", "src/run_scheduler.py"]
     volumes:
       - ./src/static/uploads:/app/src/static/uploads
-      - ./src/static/schedule:/app/src/static/schedule
+      - ./data:/app/data
     restart: unless-stopped

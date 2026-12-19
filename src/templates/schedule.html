@@ -3,17 +3,6 @@
 {% block content %}
 <div class="m-schedule my-lg-4">
 
-    <!-- Queue rules -->
-    <section class="queue-rules mb-4 mb-lg-5">
-        <h2 class="mb-3 d-none d-lg-block">Queue Rules</h2>
-        <form method="POST" action="{{ url_for('add_rule') }}">
-            <div class="m-rule-row">
-                <input type="text" name="rule" class="form-control m-input" placeholder="e.g., M/W/F at 10am" required>
-                <button type="submit" class="btn btn-primary">Add</button>
-            </div>
-        </form>
-    </section>
-
     <!-- Upcoming posts -->
     <section class="queue-list">
         <h2 class="mb-4 d-none d-lg-block">Upcoming Posts</h2>
@@ -32,7 +21,7 @@
     </div>
     <div class="offcanvas-body">
         <textarea id="caption-input" class="form-control m-input mb-2" rows="4" placeholder="Write a caption"></textarea>
-        <div id="caption-error" class="text-danger small mb-2" hidden>Couldn't save. Check your connection and try again.</div>
+        <div id="caption-error" class="text-danger small mb-2" hidden></div>
         <button type="button" id="caption-save" class="btn btn-primary m-btn-big">Save</button>
     </div>
 </div>
@@ -47,35 +36,51 @@ const captionError = document.getElementById("caption-error");
 const saveBtn = document.getElementById("caption-save");
 let editingId = null;
 
+// Every change returns the re-rendered list. Errors carry a message to show.
+async function change(url, body) {
+    let response;
+    try {
+        response = await fetch(url, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(body)
+        });
+    } catch (err) {
+        throw new Error("Couldn't save. Check your connection and try again.");
+    }
+    const text = await response.text();
+    if (!response.ok) {
+        throw new Error(response.status < 500 ? text : "Something went wrong. Try again.");
+    }
+    list.innerHTML = text;
+}
+
 Sortable.create(list, {
     animation: 150,
     handle: ".m-grip",
+    draggable: ".sortable-item",
     ghostClass: "sortable-ghost",
     onEnd: function() {
-        const order = Array.from(list.children)
-                           .filter(el => el.classList.contains("sortable-item"))
-                           .map(el => el.dataset.id);
-
-        fetch("/update_order", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ order: order })
-        })
-        .then(response => response.text())
-        .then(html => { list.innerHTML = html; })
-        .catch(err => console.error("Error updating order:", err));
+        const order = Array.from(list.querySelectorAll(".sortable-item")).map(el => el.dataset.id);
+        change("/update_order", { order: order }).catch(err => alert(err.message));
     }
 });
 
 // One listener on the list: it survives the list being re-rendered.
 list.addEventListener("click", e => {
-    const btn = e.target.closest(".m-edit");
+    const btn = e.target.closest("button[data-action]");
     if (!btn) return;
-    const item = btn.closest(".sortable-item");
-    editingId = item.dataset.id;
-    captionInput.value = item.dataset.text;
-    captionError.hidden = true;
-    bootstrap.Offcanvas.getOrCreateInstance(sheetEl).show();
+    const card = btn.closest(".m-qcard");
+    if (btn.dataset.action === "edit") {
+        editingId = card.dataset.id;
+        captionInput.value = card.dataset.text;
+        captionError.hidden = true;
+        bootstrap.Offcanvas.getOrCreateInstance(sheetEl).show();
+    } else if (btn.dataset.action === "retry") {
+        change("/retry", { id: card.dataset.id }).catch(err => alert(err.message));
+    } else if (confirm("Remove this post? It won't be published.")) {
+        change("/remove", { id: card.dataset.id }).catch(err => alert(err.message));
+    }
 });
 
 sheetEl.addEventListener("shown.bs.offcanvas", () => captionInput.focus());
@@ -83,24 +88,13 @@ sheetEl.addEventListener("shown.bs.offcanvas", () => captionInput.focus());
 saveBtn.addEventListener("click", () => {
     saveBtn.disabled = true;
     captionError.hidden = true;
-    fetch("/update_text", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: editingId, text: captionInput.value })
-    })
-    .then(response => {
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        return response.text();
-    })
-    .then(html => {
-        list.innerHTML = html;
-        bootstrap.Offcanvas.getOrCreateInstance(sheetEl).hide();
-    })
-    .catch(err => {
-        captionError.hidden = false;
-        console.error("Error updating text:", err);
-    })
-    .finally(() => { saveBtn.disabled = false; });
+    change("/update_text", { id: editingId, text: captionInput.value })
+        .then(() => bootstrap.Offcanvas.getOrCreateInstance(sheetEl).hide())
+        .catch(err => {
+            captionError.textContent = err.message;
+            captionError.hidden = false;
+        })
+        .finally(() => { saveBtn.disabled = false; });
 });
 </script>
 {% endblock %}
