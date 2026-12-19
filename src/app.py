@@ -1,6 +1,6 @@
 import os
+import re
 import time
-import uuid
 from typing import List, Optional
 
 from atproto import Client
@@ -84,6 +84,12 @@ def upload_problem(file) -> Optional[str]:
     except Exception:
         return "That file can't be read as a JPEG or PNG photo."
     file.stream.seek(0)
+    return None
+
+
+def caption_problem(caption: str) -> Optional[str]:
+    if len(caption) > MAX_CAPTION:
+        return f"Captions can be up to {MAX_CAPTION} characters."
     return None
 
 
@@ -181,19 +187,27 @@ def index():
     return render_template("index.html")
 
 
-@app.route("/upload", methods=["GET", "POST"])
+@app.route("/upload")
 def upload():
-    if request.method == "GET":
-        return render_template("upload.html")
+    return render_template("upload.html", max_caption=MAX_CAPTION)
+
+
+@app.route("/upload", methods=["POST"])
+def upload_photo():
+    """Add one photo. The page sends a batch one at a time, and shows any error text."""
     file = request.files.get("file")
-    problem = upload_problem(file)
+    caption = request.form.get("caption", "").strip()
+    # The page picks the ID, so sending a photo again after a lost reply adds nothing.
+    upload_id = request.form.get("id", "")
+    problem = upload_problem(file) or caption_problem(caption)
+    if not problem and not re.fullmatch(r"[0-9a-f]{32}", upload_id):
+        problem = "Something went wrong. Reload the page and try again."
     if problem:
-        return render_template("upload.html", error=problem), 400
-    # A unique name, so two photos called IMG_0001.jpeg don't overwrite each other.
-    filename = f"{uuid.uuid4().hex}.{file.filename.rsplit('.', 1)[-1].lower()}"
+        return problem, 400
+    filename = f"{upload_id}.{file.filename.rsplit('.', 1)[-1].lower()}"
     file.save(os.path.join(app.config["UPLOAD_FOLDER"], filename))
-    store.add_post(os.path.join(UPLOAD_PATH, filename))
-    return redirect(url_for("schedule"))
+    store.add_upload(os.path.join(UPLOAD_PATH, filename), caption)
+    return "", 201
 
 
 @app.route("/gallery")
@@ -333,8 +347,9 @@ def update_order():
 def update_text():
     data = request.get_json()
     caption = data.get("text", "").strip()
-    if len(caption) > MAX_CAPTION:
-        return f"Captions can be up to {MAX_CAPTION} characters.", 400
+    problem = caption_problem(caption)
+    if problem:
+        return problem, 400
     return changed(store.set_caption(int(data["id"]), caption))
 
 
