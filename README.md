@@ -43,9 +43,13 @@ docker compose run --rm --no-deps --entrypoint python web -m pytest   # tests
 
 ## How the queue works
 
-- The scheduler picks 3 slots a week, between 6:00 and 14:00, for this week and next.
+- The scheduler picks slots for this week and next. Posts per week (default 3) and allowed
+  hours (default 6:00-14:00) are set on the Schedule page.
+- Each day it reads the likes on past posts. Days and times that did well are picked more
+  often, and others still get tried. Each slot shows why it was picked.
 - Posts with a caption fill the slots in queue order. Posts without one are held.
-- Editing or reordering posts never moves a slot.
+- Editing or reordering posts never moves a slot. Changing the settings re-picks those more
+  than 24 hours away.
 - Temporary failures are retried for about an hour. After that the Schedule page shows
   the post as failed, with a Retry button. A post is never published twice.
 

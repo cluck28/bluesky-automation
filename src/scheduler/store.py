@@ -3,7 +3,7 @@
 import os
 import sqlite3
 from contextlib import contextmanager
-from typing import Dict, Iterator, List, Optional
+from typing import Dict, Iterator, List, Optional, Tuple
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS posts (
@@ -24,7 +24,14 @@ CREATE TABLE IF NOT EXISTS posts (
 CREATE TABLE IF NOT EXISTS slots (
     at INTEGER PRIMARY KEY,
     week TEXT NOT NULL,
-    state TEXT NOT NULL DEFAULT 'open' CHECK (state IN ('open', 'used', 'missed'))
+    state TEXT NOT NULL DEFAULT 'open' CHECK (state IN ('open', 'used', 'missed')),
+    reason TEXT
+);
+CREATE TABLE IF NOT EXISTS history (
+    uri TEXT PRIMARY KEY,
+    posted_at INTEGER NOT NULL,
+    video INTEGER NOT NULL,
+    likes INTEGER NOT NULL
 );
 CREATE TABLE IF NOT EXISTS status (
     key TEXT PRIMARY KEY,
@@ -42,6 +49,10 @@ class Store:
         with self.transaction() as db:
             for statement in SCHEMA.split(";"):
                 db.execute(statement)
+            # Databases from before slots had reasons.
+            columns = [row["name"] for row in db.execute("PRAGMA table_info(slots)")]
+            if "reason" not in columns:
+                db.execute("ALTER TABLE slots ADD COLUMN reason TEXT")
 
     @contextmanager
     def transaction(self) -> Iterator[sqlite3.Connection]:
@@ -208,11 +219,28 @@ class Store:
 
     # --- Slots ---
 
-    def add_slots(self, week: str, times: List[int]) -> None:
+    def planned_through(self) -> str:
+        """The Monday of the last week with slots picked, or '' if there is none."""
         with self.transaction() as db:
-            db.executemany(
-                "INSERT INTO slots (at, week) VALUES (?, ?)", [(t, week) for t in times]
+            return _planned_through(db)
+
+    def add_week(self, week: str, slots: List[Tuple[int, str]]) -> None:
+        """Save a week's slots (time, reason), unless that week is already planned."""
+        with self.transaction() as db:
+            if week > _planned_through(db):
+                _insert_week(db, week, slots)
+
+    def replan(
+        self, settings: str, cutoff: int, weeks: Dict[str, List[Tuple[int, str]]]
+    ) -> None:
+        """Save settings and swap the open slots after cutoff for new ones, all at once."""
+        with self.transaction() as db:
+            db.execute(
+                "INSERT OR REPLACE INTO status VALUES ('settings', ?)", (settings,)
             )
+            db.execute("DELETE FROM slots WHERE state = 'open' AND at > ?", (cutoff,))
+            for week, slots in weeks.items():
+                _insert_week(db, week, slots)
 
     def slots(self) -> List[Dict]:
         with self.transaction() as db:
@@ -227,6 +255,21 @@ class Store:
                 "UPDATE slots SET state = 'missed' WHERE at = ? AND state = 'open'",
                 (at,),
             )
+
+    # --- Past posts ---
+
+    def replace_history(self, posts: List[Dict]) -> None:
+        with self.transaction() as db:
+            db.execute("DELETE FROM history")
+            db.executemany(
+                "INSERT OR REPLACE INTO history (uri, posted_at, video, likes)"
+                " VALUES (:uri, :posted_at, :video, :likes)",
+                posts,
+            )
+
+    def history(self) -> List[Dict]:
+        with self.transaction() as db:
+            return [dict(row) for row in db.execute("SELECT * FROM history")]
 
     # --- Status ---
 
@@ -243,6 +286,24 @@ class Store:
                 "SELECT value FROM status WHERE key = ?", (key,)
             ).fetchone()
             return row["value"] if row else None
+
+
+def _planned_through(db: sqlite3.Connection) -> str:
+    row = db.execute(
+        "SELECT MAX(week) FROM (SELECT week FROM slots UNION ALL"
+        " SELECT value FROM status WHERE key = 'planned_through')"
+    ).fetchone()
+    return row[0] or ""
+
+
+def _insert_week(
+    db: sqlite3.Connection, week: str, slots: List[Tuple[int, str]]
+) -> None:
+    db.executemany(
+        "INSERT INTO slots (at, week, reason) VALUES (?, ?, ?)",
+        [(at, week, reason) for at, reason in slots],
+    )
+    db.execute("INSERT OR REPLACE INTO status VALUES ('planned_through', ?)", (week,))
 
 
 def _last(db: sqlite3.Connection) -> int:

@@ -52,7 +52,7 @@ def run(publisher, start, minutes):
 def test_two_due_posts_each_go_out_once(store, publisher, bluesky):
     store.add_post("a.jpg", "one")
     store.add_post("a.jpg", "two")
-    store.add_slots("w", [T, T + MIN])
+    store.add_week("w", [(T, None), (T + MIN, None)])
     run(publisher, T, 200)
     assert bluesky.sent == ["one", "two"]
     assert len(store.posts("posted")) == 2
@@ -60,7 +60,7 @@ def test_two_due_posts_each_go_out_once(store, publisher, bluesky):
 
 def test_nothing_is_sent_early(store, publisher, bluesky):
     store.add_post("a.jpg", "one")
-    store.add_slots("w", [T])
+    store.add_week("w", [(T, None)])
     publisher.tick(T - 1)
     assert bluesky.sent == []
 
@@ -68,7 +68,7 @@ def test_nothing_is_sent_early(store, publisher, bluesky):
 def test_missing_caption_blocks_nothing(store, publisher, bluesky):
     store.add_post("a.jpg", "")
     store.add_post("a.jpg", "ready")
-    store.add_slots("w", [T])
+    store.add_week("w", [(T, None)])
     publisher.tick(T)
     assert bluesky.sent == ["ready"]
     assert len(store.posts("draft")) == 1
@@ -76,7 +76,7 @@ def test_missing_caption_blocks_nothing(store, publisher, bluesky):
 
 def test_lost_reply_does_not_repost(store, publisher, bluesky):
     store.add_post("a.jpg", "one")
-    store.add_slots("w", [T])
+    store.add_week("w", [(T, None)])
     bluesky.lose_reply = True
     run(publisher, T, 100)
     assert bluesky.sent == ["one"]
@@ -85,7 +85,7 @@ def test_lost_reply_does_not_repost(store, publisher, bluesky):
 
 def test_crash_after_sending_does_not_repost(store, publisher, bluesky, monkeypatch):
     store.add_post("a.jpg", "one")
-    store.add_slots("w", [T])
+    store.add_week("w", [(T, None)])
 
     def crash(*args):
         raise KeyboardInterrupt
@@ -101,7 +101,7 @@ def test_crash_after_sending_does_not_repost(store, publisher, bluesky, monkeypa
 
 def test_temporary_errors_retry_then_fail(store, publisher, bluesky, monkeypatch):
     post = store.add_post("a.jpg", "one")
-    store.add_slots("w", [T])
+    store.add_week("w", [(T, None)])
     tries = []
 
     def send(*args):
@@ -121,7 +121,7 @@ def test_failed_post_that_did_go_out_is_not_reposted_by_retry(
     store, publisher, bluesky
 ):
     post = store.add_post("a.jpg", "one")
-    store.add_slots("w", [T, T + DAY])
+    store.add_week("w", [(T, None), (T + DAY, None)])
     bluesky.lose_reply = True
     publisher.tick(T)
     store.mark_failed(post, "gave up")
@@ -134,7 +134,7 @@ def test_failed_post_that_did_go_out_is_not_reposted_by_retry(
 @pytest.mark.parametrize("status, state", [(429, "publishing"), (500, "publishing")])
 def test_rate_limit_and_outage_are_temporary(store, publisher, bluesky, status, state):
     post = store.add_post("a.jpg", "one")
-    store.add_slots("w", [T])
+    store.add_week("w", [(T, None)])
     bluesky.errors = [exceptions.RequestException(Response(False, status, None, {}))]
     publisher.tick(T)
     assert store.get(post)["state"] == state
@@ -149,7 +149,7 @@ def test_bad_photos_fail_at_once_and_next_post_goes_out(
     missing = store.add_post("gone.jpg", "x")
     bad = store.add_post("bad.jpg", "y")
     store.add_post("a.jpg", "good")
-    store.add_slots("w", [T, T + DAY, T + 2 * DAY])
+    store.add_week("w", [(T, None), (T + DAY, None), (T + 2 * DAY, None)])
     for day in range(3):
         publisher.tick(T + day * DAY)
     assert store.get(missing)["error"] == "The photo file is missing"
@@ -159,7 +159,7 @@ def test_bad_photos_fail_at_once_and_next_post_goes_out(
 
 def test_login_failure_keeps_post_queued_and_backs_off(store, publisher, bluesky):
     store.add_post("a.jpg", "one")
-    store.add_slots("w", [T])
+    store.add_week("w", [(T, None)])
     logins = []
 
     def rejected():
@@ -180,7 +180,9 @@ def test_login_failure_keeps_post_queued_and_backs_off(store, publisher, bluesky
 def test_downtime_causes_no_burst(store, publisher, bluesky):
     for caption in ("one", "two", "three"):
         store.add_post("a.jpg", caption)
-    store.add_slots("w", [T, T + 2 * DAY, T + 4 * DAY, T + 6 * DAY])
+    store.add_week(
+        "w", [(T, None), (T + 2 * DAY, None), (T + 4 * DAY, None), (T + 6 * DAY, None)]
+    )
     back = T + 4 * DAY + HOUR  # two slots long gone, one an hour late
     run(publisher, back, 120)
     assert bluesky.sent == ["one"]
@@ -190,7 +192,7 @@ def test_downtime_causes_no_burst(store, publisher, bluesky):
 
 def test_stuck_retry_goes_back_to_the_queue(store, publisher, bluesky):
     post = store.add_post("a.jpg", "one")
-    store.add_slots("w", [T, T + 2 * DAY])
+    store.add_week("w", [(T, None), (T + 2 * DAY, None)])
     bluesky.errors = [exceptions.NetworkError()]
     publisher.tick(T)
     publisher.tick(T + DAY)  # the server was off in between
@@ -200,7 +202,7 @@ def test_stuck_retry_goes_back_to_the_queue(store, publisher, bluesky):
 
 
 def test_empty_slot_is_not_filled_late(store, publisher, bluesky):
-    store.add_slots("w", [T])
+    store.add_week("w", [(T, None)])
     publisher.tick(T)
     store.add_post("a.jpg", "uploaded just after")
     run(publisher, T + MIN, 60)

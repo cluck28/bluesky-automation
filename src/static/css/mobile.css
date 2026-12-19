@@ -298,6 +298,39 @@
     margin: 20px 4px 10px;
 }
 
+.m-settings {
+    background: #fff;
+    border-radius: 16px;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+    padding: 0 14px;
+    margin: 14px 0;
+    text-align: left;
+}
+
+.m-settings > summary {
+    padding: 14px 0;
+    cursor: pointer;
+}
+
+.m-settings-change {
+    color: var(--m-accent);
+    float: right;
+}
+
+.m-settings form {
+    padding-bottom: 14px;
+}
+
+.m-settings-hours {
+    display: flex;
+    gap: 12px;
+    margin: 10px 0;
+}
+
+.m-settings-hours > div {
+    flex: 1;
+}
+
 .m-slot-empty {
     border: 2px dashed #d1d5db;
     border-radius: 16px;

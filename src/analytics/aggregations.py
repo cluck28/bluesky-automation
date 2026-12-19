@@ -3,6 +3,13 @@ from typing import Dict
 import pandas as pd
 from pandas import DataFrame
 
+from config import TIMEZONE
+
+
+def local_time(times: pd.Series) -> pd.Series:
+    """Bluesky reports UTC. Days and hours are shown, and scheduled, in local time."""
+    return pd.to_datetime(times, utc=True).dt.tz_convert(TIMEZONE)
+
 
 # Function to create the dataframe
 def get_user_feed_df(user_feed: list, user_handle: str) -> DataFrame:
@@ -230,6 +237,7 @@ def agg_engagement_rate(engagement_df: DataFrame, period: str) -> Dict:
 
 def agg_engagement_by_hour(engagement_df: DataFrame) -> Dict:
     df = engagement_df.copy()
+    df["indexed_at"] = local_time(df["indexed_at"])
     df["date_hour_part"] = df["indexed_at"].dt.hour
     df["date_day_part"] = df["indexed_at"].dt.day_of_week
     df["day_hour"] = df["date_hour_part"] + df["date_day_part"] * 24
@@ -334,6 +342,7 @@ def cohort_curves_likes(engagement_df: DataFrame, period: str) -> Dict:
 
 def agg_post_engagement_by_post_day(feed_df: DataFrame) -> Dict:
     df = feed_df.copy()
+    df["indexed_at"] = local_time(df["indexed_at"])
     df["date_day_part"] = df["indexed_at"].dt.day_of_week
     grouped_df = df.groupby("date_day_part", as_index=False)["like_count"].mean()
     return {
@@ -344,6 +353,7 @@ def agg_post_engagement_by_post_day(feed_df: DataFrame) -> Dict:
 
 def agg_post_engagement_by_post_hour(feed_df: DataFrame) -> Dict:
     df = feed_df.copy()
+    df["indexed_at"] = local_time(df["indexed_at"])
     df["date_hour_part"] = df["indexed_at"].dt.hour
     grouped_df = df.groupby("date_hour_part", as_index=False)["like_count"].mean()
     return {

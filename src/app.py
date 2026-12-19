@@ -54,7 +54,7 @@ from config import (
     USER_HANDLE,
     USER_PASSWORD,
 )
-from scheduler.planner import queue_view
+from scheduler.planner import Settings, change_settings, queue_view
 from scheduler.store import Store
 
 # Bluesky's limit. It counts visible characters, so this is never too generous.
@@ -306,6 +306,21 @@ def engagement_likes_data():
 @app.route("/schedule")
 def schedule():
     return render_template("schedule.html", **current_queue())
+
+
+@app.route("/settings", methods=["POST"])
+def save_settings():
+    try:
+        settings = Settings(
+            *(int(request.form[k]) for k in ("per_week", "first_hour", "last_hour"))
+        )
+    except ValueError as e:
+        page = render_template(
+            "schedule.html", settings_error=str(e), **current_queue()
+        )
+        return page, 400
+    change_settings(store, settings, int(time.time()), TIMEZONE)
+    return redirect(url_for("schedule"))
 
 
 @app.route("/update_order", methods=["POST"])

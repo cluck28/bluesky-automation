@@ -1,17 +1,46 @@
 """Picks posting slots and matches queued posts to them."""
 
 import math
-import random
+from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from itertools import combinations
 from typing import Dict, List, Optional, Tuple
 from zoneinfo import ZoneInfo
 
-from scheduler.store import Store
+import numpy as np
 
-POSTS_PER_WEEK = 3
-FIRST_HOUR, LAST_HOUR = 6, 14
-BLOCK_HOURS = 2
+from scheduler.store import Store
+from scheduler.timing import BLOCK_HOURS, TimingModel
+
+# Changing settings leaves slots this close alone.
+KEEP_SECONDS = 86400
+WEEK = timedelta(days=7)
+
+
+@dataclass(frozen=True)
+class Settings:
+    per_week: int = 3
+    first_hour: int = 6
+    last_hour: int = 14
+
+    def __post_init__(self):
+        if not 1 <= self.per_week <= 7:
+            raise ValueError("Choose between 1 and 7 posts a week.")
+        if not 0 <= self.first_hour < self.last_hour <= 24:
+            raise ValueError("The last hour must be after the first.")
+        if self.first_hour % BLOCK_HOURS or self.last_hour % BLOCK_HOURS:
+            raise ValueError("Hours must be even numbers.")
+
+    @property
+    def blocks(self) -> List[int]:
+        return list(
+            range(self.first_hour // BLOCK_HOURS, self.last_hour // BLOCK_HOURS)
+        )
+
+
+def load_settings(store: Store) -> Settings:
+    saved = store.status("settings")
+    return Settings(*map(int, saved.split(","))) if saved else Settings()
 
 
 def monday_of(day: date) -> date:
@@ -23,16 +52,15 @@ def min_day_gap(per_week: int) -> int:
 
 
 def _spread_days(
-    days: List[date], last: Optional[date], per_week: int
+    days: List[date], last: Optional[date], count: int, gap: timedelta
 ) -> List[Tuple[date, ...]]:
-    """Every way to pick the most days that fit, up to per_week, keeping the gap."""
-    gap = timedelta(days=min_day_gap(per_week))
+    """Every way to pick the most days that fit, up to count, keeping the gap."""
     if last:
         days = [d for d in days if d - last >= gap]
-    for count in range(min(per_week, len(days)), 0, -1):
+    for size in range(min(count, len(days)), 0, -1):
         fits = [
             picked
-            for picked in combinations(days, count)
+            for picked in combinations(days, size)
             if all(b - a >= gap for a, b in zip(picked, picked[1:]))
         ]
         if fits:
@@ -43,70 +71,132 @@ def _spread_days(
 def plan_week(
     monday: date,
     last: Optional[date],
-    now: datetime,
-    per_week: int = POSTS_PER_WEEK,
-    rng: random.Random = random,
-) -> List[int]:
-    """Slot times for one week, all after now. `last` is the day of the previous slot."""
+    after: datetime,
+    count: int,
+    settings: Settings,
+    model: TimingModel,
+    rng: np.random.Generator,
+) -> List[Tuple[int, str]]:
+    """Up to `count` slots (time, reason) in one week, all later than `after`.
+
+    `last` is the day of the previous slot. Days and hours are picked by Thompson
+    sampling: the best of one random draw from what the likes make plausible. Proven
+    times win often, and uncertain ones still get a turn.
+    """
     blocks = {}
     for offset in range(7):
         day = monday + timedelta(days=offset)
-        starts = [
-            datetime(day.year, day.month, day.day, hour, tzinfo=now.tzinfo)
-            for hour in range(FIRST_HOUR, LAST_HOUR, BLOCK_HOURS)
+        free = [
+            b
+            for b in settings.blocks
+            if _block_start(day, b, after.tzinfo).timestamp() > after.timestamp()
         ]
-        starts = [s for s in starts if s.timestamp() > now.timestamp()]
-        if starts:
-            blocks[day] = starts
-    choices = _spread_days(list(blocks), last, per_week)
+        if free:
+            blocks[day] = free
+    gap = timedelta(days=min_day_gap(settings.per_week))
+    choices = _spread_days(list(blocks), last, count, gap)
     if not choices:
         return []
-    times = []
-    for day in rng.choice(choices):
-        minute = rng.randrange(BLOCK_HOURS * 60)
-        times.append(int(rng.choice(blocks[day]).timestamp()) + minute * 60)
-    return times
+    effects = model.draw(rng)
+    best = max(choices, key=lambda days: sum(effects[d.weekday()] for d in days))
+    slots = []
+    for day in best:
+        effects = model.draw(rng)
+        block = max(blocks[day], key=lambda b: effects[7 + b])
+        start = _block_start(day, block, after.tzinfo)
+        at = int(start.timestamp()) + 60 * int(rng.integers(BLOCK_HOURS * 60))
+        slots.append((at, model.reason(day, block, settings.blocks)))
+    return slots
 
 
-def ensure_slots(
-    store: Store, now: int, tz: ZoneInfo, rng: random.Random = random
-) -> None:
-    """Pick slots for this week and next. Slots already picked are never moved."""
+def _block_start(day: date, block: int, tz) -> datetime:
+    return datetime(day.year, day.month, day.day, block * BLOCK_HOURS, tzinfo=tz)
+
+
+def ensure_slots(store: Store, now: int, tz: ZoneInfo, rng=None) -> None:
+    """Pick slots for this week and next, once. Slots already picked are never moved."""
     local_now = datetime.fromtimestamp(now, tz)
     this_monday = monday_of(local_now.date())
-    for monday in (this_monday, this_monday + timedelta(days=7)):
-        slots = store.slots()
+    weeks = [
+        monday
+        for monday in (this_monday, this_monday + WEEK)
+        if monday.isoformat() > store.planned_through()
+    ]
+    if not weeks:
+        return
+    settings = load_settings(store)
+    model = TimingModel(store.history(), now, tz)
+    for monday in weeks:
+        last = _last_day([slot["at"] for slot in store.slots()], tz)
+        slots = plan_week(
+            monday,
+            last,
+            local_now,
+            settings.per_week,
+            settings,
+            model,
+            rng or np.random.default_rng(),
+        )
+        store.add_week(monday.isoformat(), slots)
+
+
+def change_settings(
+    store: Store, settings: Settings, now: int, tz: ZoneInfo, rng=None
+) -> None:
+    """Save settings and re-pick every open slot more than 24 hours away."""
+    cutoff = now + KEEP_SECONDS
+    model = TimingModel(store.history(), now, tz)
+    kept = [slot for slot in store.slots() if slot["at"] <= cutoff]
+    last = _last_day([slot["at"] for slot in kept], tz)
+    this_monday = monday_of(datetime.fromtimestamp(now, tz).date())
+    weeks = {}
+    for monday in (this_monday, this_monday + WEEK):
         week = monday.isoformat()
-        if any(slot["week"] == week for slot in slots):
-            continue
-        earlier = [s["at"] for s in slots if s["week"] < week]
-        last = datetime.fromtimestamp(max(earlier), tz).date() if earlier else None
-        store.add_slots(week, plan_week(monday, last, local_now, rng=rng))
+        count = settings.per_week - sum(slot["week"] == week for slot in kept)
+        weeks[week] = plan_week(
+            monday,
+            last,
+            datetime.fromtimestamp(cutoff, tz),
+            max(0, count),
+            settings,
+            model,
+            rng or np.random.default_rng(),
+        )
+        if weeks[week]:
+            last = _last_day([at for at, _ in weeks[week]], tz)
+    saved = f"{settings.per_week},{settings.first_hour},{settings.last_hour}"
+    store.replan(saved, cutoff, weeks)
+
+
+def _last_day(times: List[int], tz: ZoneInfo) -> Optional[date]:
+    return datetime.fromtimestamp(max(times), tz).date() if times else None
 
 
 def queue_view(store: Store, now: int, tz: ZoneInfo) -> Dict:
     """Everything the Schedule and Gallery pages show."""
+    settings = load_settings(store)
     queued = store.posts("queued")
-    slots = store.open_slots()
-    for post, at in zip(queued, slots):
-        post["when"] = slot_time(at, tz)
-        post["day"] = datetime.fromtimestamp(at, tz).strftime("%a")
+    slots = [slot for slot in store.slots() if slot["state"] == "open"]
+    for post, slot in zip(queued, slots):
+        post["when"] = slot_time(slot["at"], tz)
+        post["day"] = datetime.fromtimestamp(slot["at"], tz).strftime("%a")
+        post["reason"] = slot["reason"]
     # Beyond the picked slots, only the week is known.
-    this_monday = monday_of(datetime.fromtimestamp(now, tz).date())
-    weeks = [date.fromisoformat(slot["week"]) for slot in store.slots()]
-    next_unplanned = max(
-        [this_monday] + [monday + timedelta(days=7) for monday in weeks]
-    )
+    next_unplanned = monday_of(datetime.fromtimestamp(now, tz).date())
+    if store.planned_through():
+        planned = date.fromisoformat(store.planned_through())
+        next_unplanned = max(next_unplanned, planned + WEEK)
     for i, post in enumerate(queued[len(slots) :]):
-        monday = next_unplanned + timedelta(days=7 * (i // POSTS_PER_WEEK))
+        monday = next_unplanned + WEEK * (i // settings.per_week)
         post["when"] = post["day"] = f"Week of {monday.day} {monday:%b}"
     return {
         "queued": queued,
-        "empty_slots": [slot_time(at, tz) for at in slots[len(queued) :]],
+        "empty_slots": [slot_time(slot["at"], tz) for slot in slots[len(queued) :]],
         "drafts": store.posts("draft"),
         "publishing": store.posts("publishing"),
         "failed": store.posts("failed"),
         "problem": store.status("problem"),
+        "settings": settings,
     }
 
 
