@@ -3,18 +3,11 @@
 {% block content %}
 <h2 class="m-section-title">Upcoming Posts</h2>
 <div class="row row-cols-2 row-cols-md-4 g-2 mb-5">
-    {% for media in media_paths %}
+    {% for post in upcoming %}
         <div class="col">
             <div class="card image-container m-tile">
-                {% if media.path.lower().endswith(('png', 'jpg', 'jpeg', 'gif')) %}
-                    <img src="{{ url_for('static', filename=media.path) }}" class="card-img-top" alt="media">
-                {% elif media.path.lower().endswith('mp4') %}
-                    <video class="card-img-top" controls>
-                        <source src="{{ url_for('static', filename=media.path) }}" type="video/mp4">
-                        Your browser does not support the video tag.
-                    </video>
-                {% endif %}
-                <span class="m-when">{{ media.date | short_date(with_time=False) }}</span>
+                <img src="{{ url_for('static', filename=post.path) }}" class="card-img-top" alt="media">
+                <span class="m-when">{{ post.day or ("Sending" if post.state == "publishing" else "Needs a caption") }}</span>
             </div>
         </div>
     {% endfor %}

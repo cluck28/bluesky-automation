@@ -1,22 +1,49 @@
-{% for media in media_items %}
-{% set caption = media.text | caption_text %}
-<div class="m-qcard sortable-item" data-id="{{ media.path }}" data-text="{{ caption }}">
+{% macro card(post, badge, chip, sortable=false) %}
+<div class="m-qcard{% if sortable %} sortable-item{% endif %}" data-id="{{ post.id }}" data-text="{{ post.caption }}">
     <div class="m-qcard-img">
-        <img src="{{ url_for('static', filename=media.path) }}" alt="media">
-        <span class="m-badge-pos">{% if loop.first %}Next up{% else %}#{{ loop.index }}{% endif %}</span>
+        <img src="{{ url_for('static', filename=post.path) }}" alt="media">
+        {% if badge %}<span class="m-badge-pos">{{ badge }}</span>{% endif %}
     </div>
     <div class="m-qcard-body">
-        <span class="m-grip" aria-label="Drag to reorder"><i class="fa-solid fa-grip-vertical"></i></span>
+        {% if sortable %}<span class="m-grip" aria-label="Drag to reorder"><i class="fa-solid fa-grip-vertical"></i></span>{% endif %}
         <div class="m-qcard-text">
-            {% if caption %}
-            <div class="m-caption">{{ caption }}</div>
+            {% if post.caption %}
+            <div class="m-caption">{{ post.caption }}</div>
             {% else %}
-            <div class="m-caption empty">Add a caption</div>
+            <div class="m-caption empty">Add a caption to queue this post</div>
             {% endif %}
-            <span class="m-chip">{{ media.date | short_date }}</span>
-            <span class="m-chip gray">{{ media.status if media.status is string else "Pending" }}</span>
+            {% if post.error %}<div class="text-danger small mb-2">{{ post.error }}</div>{% endif %}
+            {% if chip %}<span class="m-chip">{{ chip }}</span>{% endif %}
         </div>
-        <button type="button" class="m-edit" aria-label="Edit caption"><i class="fa-solid fa-pen"></i></button>
+        {% if post.state != "publishing" %}
+        <div class="m-actions">
+            {% if post.state == "failed" %}
+            <button type="button" class="m-edit" data-action="retry" aria-label="Retry"><i class="fa-solid fa-rotate-right"></i></button>
+            {% endif %}
+            <button type="button" class="m-edit" data-action="edit" aria-label="Edit caption"><i class="fa-solid fa-pen"></i></button>
+            <button type="button" class="m-edit" data-action="remove" aria-label="Remove post"><i class="fa-solid fa-trash"></i></button>
+        </div>
+        {% endif %}
     </div>
 </div>
+{% endmacro %}
+{% if problem %}<div class="alert alert-danger" role="alert">{{ problem }}</div>{% endif %}
+{% if failed %}
+<h3 class="m-group">Couldn't be posted</h3>
+{% for post in failed %}{{ card(post, "Failed", none) }}{% endfor %}
+{% endif %}
+{% if drafts %}
+<h3 class="m-group">Needs a caption</h3>
+{% for post in drafts %}{{ card(post, none, none) }}{% endfor %}
+{% endif %}
+{% if publishing or queued or empty_slots %}
+<h3 class="m-group">Queue</h3>
+{% endif %}
+{% for post in publishing %}{{ card(post, "Sending", "Retrying soon" if post.error else "Sending now") }}{% endfor %}
+{% for post in queued %}{{ card(post, "Next up" if loop.first else "#" ~ loop.index, post.when, sortable=true) }}{% endfor %}
+{% for when in empty_slots %}
+<div class="m-slot-empty"><span class="m-chip gray">{{ when }}</span> Nothing ready for this slot</div>
 {% endfor %}
+{% if not (failed or drafts or publishing or queued) %}
+<p class="text-muted text-center mt-3">The queue is empty. <a href="{{ url_for('upload') }}">Upload a photo</a></p>
+{% endif %}

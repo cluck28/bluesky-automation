@@ -5,18 +5,12 @@ import tempfile
 # before anything imports the app. load_dotenv() does not override this.
 _ROOT = tempfile.mkdtemp(prefix="bluesky-tests-")
 os.environ["ROOT_DIR"] = _ROOT
-_SCHEDULE_DIR = os.path.join(_ROOT, "src", "static", "schedule")
-os.makedirs(_SCHEDULE_DIR)
-for _name in ("schedule.csv", "rules.csv"):
-    with open(os.path.join(_SCHEDULE_DIR, _name), "w") as fh:
-        fh.write("path,text,date,status\n")
 
-import pandas as pd  # noqa: E402
 import pytest  # noqa: E402
 from flask import render_template  # noqa: E402
 
 import app as app_module  # noqa: E402
-import config  # noqa: E402
+from scheduler.store import Store  # noqa: E402
 
 
 @pytest.fixture
@@ -30,13 +24,11 @@ def client(app):
 
 
 @pytest.fixture
-def write_schedule():
-    def _write(rows):
-        pd.DataFrame(rows, columns=["path", "text", "date", "status"]).to_csv(
-            config.SCHEDULE_FOLDER, index=False
-        )
-
-    return _write
+def store(tmp_path, monkeypatch):
+    """An empty queue, also used by the web app."""
+    fresh = Store(str(tmp_path / "data" / "queue.db"))
+    monkeypatch.setattr(app_module, "store", fresh)
+    return fresh
 
 
 @pytest.fixture

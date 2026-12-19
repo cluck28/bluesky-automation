@@ -1,4 +1,5 @@
 import os
+from zoneinfo import ZoneInfo
 
 from dotenv import load_dotenv
 
@@ -11,8 +12,7 @@ UPLOAD_PATH = "uploads"
 ROOT_DIR = os.getenv("ROOT_DIR")
 WEB_PATH = os.path.join(ROOT_DIR, "src/static")
 UPLOAD_FOLDER = os.path.join(WEB_PATH, UPLOAD_PATH)
-SCHEDULE_FILE_PATH = "schedule/schedule.csv"
-QUEUE_RULES_FILE_PATH = "schedule/rules.csv"
-SCHEDULE_FOLDER = os.path.join(WEB_PATH, SCHEDULE_FILE_PATH)
-RULES_FOLDER = os.path.join(WEB_PATH, QUEUE_RULES_FILE_PATH)
-ALLOWED_EXTENSIONS = {"png", "jpg", "jpeg", "gif", "mp4"}
+# Kept outside src/static, which the web app serves to anyone who can reach it.
+QUEUE_DB_PATH = os.path.join(ROOT_DIR, "data", "queue.db")
+TIMEZONE = ZoneInfo(os.getenv("TZ") or "America/Toronto")
+ALLOWED_EXTENSIONS = {"png", "jpg", "jpeg"}
