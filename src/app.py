@@ -61,7 +61,7 @@ from scheduler.store import Store
 MAX_CAPTION = 300
 
 app = Flask(__name__)
-app.config["CACHE_TYPE"] = "simple"  # or 'redis', 'filesystem', etc.
+app.config["CACHE_TYPE"] = "SimpleCache"  # or 'redis', 'filesystem', etc.
 cache = Cache(app)
 store = Store(QUEUE_DB_PATH)
 

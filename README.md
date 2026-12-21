@@ -8,7 +8,7 @@ scheduler that publishes queued posts. Both run in Docker.
 1. Create your `.env` and add your Bluesky credentials:
 
    ```bash
-   cp .env.dev .env
+   cp .env.example .env
    ```
 
    `ROOT_DIR` is set by Docker, so you can leave it out of `.env`.
@@ -38,8 +38,16 @@ Useful commands (also available as `make up`, `make down`, `make logs`, `make te
 ```bash
 docker compose logs -f scheduler   # scheduler output
 docker compose down                # stop everything
-docker compose run --rm --no-deps --entrypoint python web -m pytest   # tests
 ```
+
+`make test` builds a separate test image and runs the tests in it.
+
+## Dependencies
+
+`requirements.in` lists what the app needs and `requirements-dev.in` the test and formatting
+tools. The `.txt` files are generated from them with every version pinned, so don't edit those
+by hand: change the `.in` file, then run `make requirements`. Only `requirements.txt` is
+installed in the deployed image.
 
 ## How the queue works
 
@@ -58,7 +66,7 @@ docker compose run --rm --no-deps --entrypoint python web -m pytest   # tests
 
 ```bash
 python3 -m venv bluesky && . bluesky/bin/activate
-pip install -r requirements.txt
+pip install -r requirements.txt -r requirements-dev.txt
 ROOT_DIR=$PWD python src/app.py             # web app
 ROOT_DIR=$PWD python src/run_scheduler.py   # publishes to Bluesky for real
 ```

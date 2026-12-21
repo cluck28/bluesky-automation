@@ -10,10 +10,15 @@ logs:
 	docker compose logs -f
 
 test:
-	docker compose run --rm --no-deps --entrypoint python web -m pytest
+	docker build --target test -t bluesky-automation-test .
+	docker run --rm bluesky-automation-test
 
-# Copy .env.dev to .env if not exists
+# Regenerate the pinned requirements from the .in files, with the newest versions
+requirements:
+	docker run --rm -u $$(id -u):$$(id -g) -e HOME=/tmp -v "$(CURDIR)":/w -w /w python:3.12-slim sh docker/compile-requirements.sh
+
+# Copy .env.example to .env if not exists
 env:
-	@test -f .env && echo ".env already exists, skipping." || cp .env.dev .env
+	@test -f .env && echo ".env already exists, skipping." || cp .env.example .env
 
-.PHONY: up down logs test env
+.PHONY: up down logs test requirements env

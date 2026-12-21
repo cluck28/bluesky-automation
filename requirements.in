@@ -1,0 +1,11 @@
+# What the app itself needs. requirements.txt is generated from this file; see the README.
+atproto
+Flask
+Flask-Caching
+gunicorn
+numpy
+pandas<3
+pillow
+pydantic
+python-dotenv
+pytz
