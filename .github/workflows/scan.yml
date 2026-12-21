@@ -1,0 +1,34 @@
+# Builds the image that gets deployed and looks for known security holes in it: Python packages
+# and the system packages underneath. Fails only on high or critical ones that have a fix.
+name: Security scan
+
+on:
+  pull_request:
+  schedule:
+    - cron: "23 11 * * 1" # Mondays: new holes turn up in code that hasn't changed
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build the image
+        run: docker build -t bluesky-automation:scan .
+
+      - name: Scan the image
+        uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
+        with:
+          image: bluesky-automation:scan
+          only-fixed: true
+          severity-cutoff: high
+          output-format: table

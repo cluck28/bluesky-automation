@@ -49,6 +49,11 @@ tools. The `.txt` files are generated from them with every version pinned, so do
 by hand: change the `.in` file, then run `make requirements`. Only `requirements.txt` is
 installed in the deployed image.
 
+Dependabot opens update PRs every Monday (`.github/dependabot.yml`). The Security scan workflow
+builds the image and scans it on every PR and every Monday. It fails when something in the
+image has a high or critical security hole with a fix available: merge the matching Dependabot
+PR, or run `make requirements`, then redeploy.
+
 ## How the queue works
 
 - The scheduler picks slots for this week and next. Posts per week (default 3) and allowed
