@@ -1,0 +1,5 @@
+# Tests and formatting. Not installed in the image that gets deployed.
+-c requirements.txt
+black
+isort
+pytest

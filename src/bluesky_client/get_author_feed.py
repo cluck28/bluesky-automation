@@ -78,7 +78,7 @@ def get_author_feed(client: Client, client_did: str, limit: int = 30) -> List[Po
                 quote_count=post.quote_count,
                 reply_count=post.reply_count,
                 repost_count=post.repost_count,
-                bookmark_count=post.bookmarkCount,
+                bookmark_count=post.bookmark_count,
             )
             # Ignore text posts
             if parsed_post.embed.embed_type != "other":

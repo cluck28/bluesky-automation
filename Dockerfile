@@ -1,4 +1,4 @@
-FROM python:3.12-slim
+FROM python:3.12-slim AS base
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
@@ -13,7 +13,18 @@ RUN groupadd -g ${GID} app && useradd -u ${UID} -g ${GID} -m app
 WORKDIR /app
 
 COPY requirements.txt .
-RUN pip install -r requirements.txt gunicorn==23.0.0
+RUN pip install -r requirements.txt
+
+# `make test` builds this stage. It is never deployed.
+FROM base AS test
+COPY requirements-dev.txt .
+RUN pip install -r requirements-dev.txt
+COPY --chown=app:app . .
+USER app
+CMD ["python", "-m", "pytest", "-p", "no:cacheprovider"]
+
+# Last, so a plain `docker compose build` builds this one.
+FROM base AS app
 
 COPY --chown=app:app . .
 RUN chmod +x docker/*.sh
